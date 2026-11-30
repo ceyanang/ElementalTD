@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write
+  pages: write
 
 concurrency:
   group: publish-main
@@ -39,3 +40,9 @@ jobs:
           git add -A
           git commit -q -m "Publish ${GITHUB_SHA::7} from ${GITHUB_REF_NAME}"
           git push -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" main
+      - name: Ask GitHub Pages to rebuild from main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "Pages config:"; gh api "repos/${GITHUB_REPOSITORY}/pages" || true
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/pages/builds" || echo "::warning::Could not request a Pages build. Is Pages set to deploy from main?"
