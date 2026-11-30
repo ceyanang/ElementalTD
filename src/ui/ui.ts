@@ -78,10 +78,12 @@ export class Ui {
       $('codeForm').classList.remove('open');
       this.update();
     });
+    $('infoClose').addEventListener('click', () => this.closeInfo());
+    $('info').addEventListener('click', (e) => { if (e.target === $('info')) this.closeInfo(); });
     $('shopTab').addEventListener('click', () => $('shop').classList.toggle('open'));
     addEventListener('keydown', (e) => {
       if ((e.target as HTMLElement).tagName === 'INPUT') return;
-      if (e.key === 'Escape') this.cancel();
+      if (e.key === 'Escape') { if (!$('info').hidden) this.closeInfo(); else this.cancel(); }
       const n = Number(e.key);
       if (n >= 1 && n <= 4) this.choose(WARRIOR_KINDS[n - 1]);
       if (e.key === ' ') { e.preventDefault(); this.game.startRound(); }
@@ -160,6 +162,26 @@ export class Ui {
     this.toastTimer = window.setTimeout(() => t.classList.remove('show'), 1600);
   }
 
+  // ---------- info screen ----------
+  private openInfo(kind: WarriorKind, owned: readonly number[] = [0, 0, 0]) {
+    const d = WARRIORS[kind], b = d.base;
+    ($('infoImg') as HTMLImageElement).src = getSprite(kind, tiersCode(owned as [number, number, number])).toDataURL();
+    $('infoName').textContent = `${d.name}  $${d.cost}`;
+    $('infoBlurb').textContent = d.blurb;
+    const stat = (k: string, v: string) => `<span><i>${k}</i> ${v}</span>`;
+    $('infoStats').innerHTML = [
+      stat('Range', String(b.range)), stat('Attack every', `${b.interval}s`), stat('Pierce', String(b.pierce)),
+      stat('Pops', String(b.pop)), stat('Projectiles', String(b.projectiles)),
+    ].join('');
+    $('infoPaths').innerHTML = d.paths.map((p, pi) => `
+      <div class="ipath"><div class="iname">${p.name}</div>${p.tiers.map((t, ti) => `
+        <div class="itier ${ti < owned[pi] ? 'got' : ''}"><b>${ti + 1}. ${t.name}</b><span class="icost">$${t.cost}</span><small>${t.desc}</small></div>`).join('')}
+      </div>`).join('');
+    $('info').hidden = false;
+  }
+
+  private closeInfo() { $('info').hidden = true; }
+
   // ---------- shop ----------
   private buildShop() {
     const items = $('shopItems');
@@ -175,7 +197,10 @@ export class Ui {
       img.alt = '';
       const label = document.createElement('div');
       label.innerHTML = `<div>${d.name}</div><div class="cost">$${d.cost}</div>`;
-      b.append(img, label);
+      const badge = document.createElement('span');
+      badge.className = 'info-btn'; badge.textContent = 'i'; badge.title = `${d.name} upgrades`; badge.setAttribute('role', 'button');
+      badge.addEventListener('click', (e) => { e.stopPropagation(); this.openInfo(k); });
+      b.append(img, label, badge);
       b.addEventListener('click', () => this.choose(k));
       items.append(b);
     });
@@ -226,10 +251,11 @@ export class Ui {
     }).join('');
     const modes = TARGET_MODES.map((m) => `<button data-mode="${m}" class="${w.mode === m ? 'on' : ''}">${MODE_LABEL[m]}</button>`).join('');
     panel.innerHTML = `
-      <div class="ph"><img src="${getSprite(w.kind, tiersCode(w.tiers)).toDataURL()}" alt=""><span class="name">${def.name}</span><button class="close" aria-label="Close">X</button></div>
+      <div class="ph"><img src="${getSprite(w.kind, tiersCode(w.tiers)).toDataURL()}" alt=""><span class="name">${def.name}</span><button class="info-open" aria-label="Upgrade info">i</button><button class="close" aria-label="Close">X</button></div>
       <div class="modes">${modes}</div>
       <div class="paths">${paths}</div>
       <button class="sell">Sell $${sellValue(w.spent)}</button>`;
+    panel.querySelector('.info-open')!.addEventListener('click', () => this.openInfo(w.kind, w.tiers));
     panel.querySelector('.close')!.addEventListener('click', () => { this.selectedId = null; this.update(); });
     panel.querySelector('.sell')!.addEventListener('click', () => { this.game.sell(w.id); this.selectedId = null; this.update(); });
     panel.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) =>

@@ -94,6 +94,37 @@ button:active:not(:disabled) { box-shadow: inset 2px 2px 0 rgba(0,0,0,.35); }
 .buy.lock { background: #2a1f18; }
 .sell { height: 28px; background: #8a3a2a !important; }
 
+/* ---------- info screen ---------- */
+.shop-item { position: relative; }
+.info-btn, .info-open {
+  position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; line-height: 14px; text-align: center; font-size: 12px; font-weight: 700;
+  background: var(--wood-light); border: 2px solid #1a1009; cursor: pointer;
+}
+.info-open { position: static; width: 24px; height: 24px; padding: 0; line-height: normal; }
+#info { position: absolute; inset: 0; z-index: 20; background: rgba(10,6,4,.8); display: flex; align-items: center; justify-content: center; }
+#info[hidden] { display: none; }
+.info-box { width: 900px; max-width: 98%; max-height: 96%; overflow: auto; background: var(--wood); border: 3px solid #1a1009; box-shadow: 0 0 0 3px var(--wood-light); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.info-head { display: flex; align-items: center; gap: 8px; }
+.info-head img { width: 48px; height: 48px; image-rendering: pixelated; }
+.info-title { flex: 1; }
+#infoName { font-size: 20px; color: var(--gold); white-space: pre; }
+#infoBlurb { font-size: 12px; color: var(--muted); }
+#infoClose { width: 28px; height: 28px; background: var(--wood-light); border: 2px solid #1a1009; }
+#infoStats { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; }
+#infoStats i { font-style: normal; color: var(--muted); }
+#infoPaths { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.ipath { background: var(--wood-dark); border: 2px solid #1a1009; padding: 4px; display: flex; flex-direction: column; gap: 3px; }
+.iname { color: var(--gold); font-size: 14px; text-align: center; }
+.itier { display: grid; grid-template-columns: 1fr auto; padding: 3px 4px; background: #2e1f14; border: 1px solid #4a3322; font-size: 11px; }
+.itier.got { border-color: var(--ok); background: #25381f; }
+.itier small { grid-column: 1 / span 2; color: var(--muted); font-size: 10px; }
+.icost { color: var(--gold); }
+#infoNote { font-size: 11px; color: var(--muted); text-align: center; }
+#game.phone .info-btn { width: 26px; height: 26px; line-height: 22px; font-size: 16px; }
+#game.phone .info-open { width: 44px; height: 44px; font-size: 18px; }
+#game.phone .itier { font-size: 12px; }
+#game.phone .itier small { font-size: 11px; }
+
 /* ---------- overlay ---------- */
 #overlay { position: absolute; inset: 0; background: rgba(10,6,4,.7); display: flex; align-items: center; justify-content: center; }
 #overlay[hidden] { display: none; }
