@@ -60,7 +60,7 @@ class Pix {
 const OUT = '#1a1423';
 const SKIN = '#f2c79b';
 
-// ---- warriors (top-down, facing right) ----
+// ---- warriors (upright art; only the weapon layer rotates) ----
 type WarriorLook = { cloak: string; dark: string; hood: string; accent: string; extra: (p: Pix) => void };
 const LOOKS: Record<string, WarriorLook> = {
   nature: {
@@ -97,19 +97,42 @@ const LOOKS: Record<string, WarriorLook> = {
   },
 };
 
-function warrior(kind: string, tier3: boolean): HTMLCanvasElement {
+/** Upright cloak/body: symmetric, never rotated. */
+function warriorBody(kind: string): HTMLCanvasElement {
   const L = LOOKS[kind];
   const p = new Pix();
-  p.ellipse(15, 16, 9, 12, L.cloak).shade(15, 16, 10, L.cloak, L.dark); // shoulders/cloak
-  p.ellipse(9, 16, 3, 7, L.dark); // back of cloak
-  L.extra(p);
-  p.circle(16, 16, 6, L.hood); // hood
-  p.ellipse(18, 16, 3, 4, SKIN); // face peeking forward
-  p.px(19, 14, OUT).px(19, 18, OUT); // eyes
-  if (tier3) { // crest/crown of power
-    p.px(12, 12, '#ffd84a').px(12, 20, '#ffd84a').rect(11, 15, 2, 2, '#ffd84a').px(10, 16, '#fff3a6');
-  }
+  p.ellipse(16, 18, 11, 10, L.cloak).shade(16, 18, 10, L.cloak, L.dark);
+  p.rect(10, 26, 12, 2, L.dark);
   return p.outline(OUT).canvas();
+}
+
+/** Weapon/aura layer, drawn pointing right around the sprite centre; the renderer rotates it. */
+function warriorWeapon(kind: string): HTMLCanvasElement {
+  const p = new Pix();
+  LOOKS[kind].extra(p);
+  return p.outline(OUT).canvas();
+}
+
+/** Upright hood and face (looks at the viewer), never rotated. */
+function warriorHead(kind: string, tier3: boolean): HTMLCanvasElement {
+  const L = LOOKS[kind];
+  const p = new Pix();
+  p.circle(16, 14, 7, L.hood);
+  p.ellipse(16, 16, 4, 3.5, SKIN);
+  p.px(14, 16, OUT).px(18, 16, OUT);
+  if (tier3) p.rect(14, 6, 5, 2, '#ffd84a').px(13, 7, '#ffd84a').px(19, 7, '#ffd84a').px(16, 5, '#fff3a6'); // crown
+  return p.outline(OUT).canvas();
+}
+
+/** Flattened look (weapon unrotated) for icons and the placement ghost. */
+function warrior(kind: string, tier3: boolean): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = S; c.height = S;
+  const g = c.getContext('2d')!;
+  g.drawImage(getSprite(`${kind}:body`), 0, 0);
+  g.drawImage(getSprite(`${kind}:weapon`), 0, 0);
+  g.drawImage(getSprite(`${kind}:head`, tier3 ? 1 : 0), 0, 0);
+  return c;
 }
 
 // ---- slimes ----
@@ -200,8 +223,10 @@ export function getSprite(name: string, frame = 0): HTMLCanvasElement {
   const key = `${name}:${frame}`;
   let c = cache.get(key);
   if (c) return c;
-  const [base, variant] = name.split('-');
-  if (base in LOOKS) c = warrior(base, variant === '2');
+  const [layer, part] = name.split(':');
+  const [base, variant] = layer.split('-');
+  if (part && base in LOOKS) c = part === 'body' ? warriorBody(base) : part === 'weapon' ? warriorWeapon(base) : warriorHead(base, frame === 1);
+  else if (base in LOOKS) c = warrior(base, variant === '2');
   else if (base in SLIME_COL) c = slime(base as SlimeKind, frame);
   else if (base === 'grass') c = grass(frame);
   else if (base === 'path') c = dirt(frame);

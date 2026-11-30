@@ -44,7 +44,7 @@ button:active:not(:disabled) { box-shadow: inset 2px 2px 0 rgba(0,0,0,.35); }
 
 /* ---------- stage ---------- */
 #stage { position: absolute; left: 0; top: 28px; width: 768px; height: 512px; overflow: hidden; }
-#map { display: block; width: 768px; height: 512px; image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; }
+#map { display: block; width: 768px; height: 512px; touch-action: none; }
 #toast {
   position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 4px 10px; font-size: 14px;
   background: rgba(20,12,8,.85); border: 2px solid var(--gold); color: var(--gold); opacity: 0; transition: opacity .2s; pointer-events: none;

@@ -6,17 +6,16 @@ import { getSprite, S } from './sprites';
 
 export type UiView = { selectedId: number | null; ghost: { kind: WarriorKind; pos: Vec; ok: boolean; range: number } | null };
 
-/** Draws a 1px pixel ring (no anti-aliasing). */
+/** Render resolution multiplier: art stays on its pixel grid, rotation and shapes use the finer render grid. */
+export const RES = 3;
+
+/** Draws a thin ring at render resolution. */
 function pxRing(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, color: string) {
-  ctx.fillStyle = color;
-  const steps = Math.max(16, Math.ceil(r * 6.3));
-  let lx = NaN, ly = NaN;
-  for (let i = 0; i < steps; i++) {
-    const a = (i / steps) * Math.PI * 2;
-    const x = Math.round(cx + Math.cos(a) * r), y = Math.round(cy + Math.sin(a) * r);
-    if (x !== lx || y !== ly) ctx.fillRect(x, y, 1, 1);
-    lx = x; ly = y;
-  }
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.stroke();
 }
 
 export class Renderer {
@@ -25,8 +24,8 @@ export class Renderer {
   private waterTiles: [number, number][] = [];
 
   constructor(private canvas: HTMLCanvasElement) {
-    canvas.width = MAP_W;
-    canvas.height = MAP_H;
+    canvas.width = MAP_W * RES;
+    canvas.height = MAP_H * RES;
     this.ctx = canvas.getContext('2d')!;
     this.ctx.imageSmoothingEnabled = false;
     this.ground = this.buildGround();
@@ -61,6 +60,8 @@ export class Renderer {
 
   draw(state: GameState, ui: UiView, now: number): void {
     const ctx = this.ctx;
+    ctx.setTransform(RES, 0, 0, RES, 0, 0);
+    ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.ground, 0, 0);
     const wf = Math.floor(now * 2) % 2;
     for (const [x, y] of this.waterTiles) ctx.drawImage(getSprite('pond', wf), x, y);
@@ -86,35 +87,43 @@ export class Renderer {
     }
 
     for (const w of state.warriors) {
-      const variant = w.tiers.some((t) => t >= 3) ? '-2' : '';
-      const img = getSprite(w.kind + variant);
+      const tier3 = w.tiers.some((t) => t >= 3) ? 1 : 0;
+      const x = Math.round(w.pos.x), y = Math.round(w.pos.y);
       ctx.fillStyle = 'rgba(0,0,0,0.25)';
-      ctx.fillRect(Math.round(w.pos.x - 11), Math.round(w.pos.y + 9), 22, 4);
-      ctx.save();
-      ctx.translate(Math.round(w.pos.x), Math.round(w.pos.y));
+      ctx.beginPath();
+      ctx.ellipse(w.pos.x, w.pos.y + 11, 11, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.drawImage(getSprite(`${w.kind}:body`), x - S / 2, y - S / 2);
+      ctx.save(); // only the weapon turns; it rotates at render resolution, off the art grid
+      ctx.translate(x, y);
       ctx.rotate(w.facing);
-      ctx.drawImage(img, -S / 2, -S / 2);
+      ctx.drawImage(getSprite(`${w.kind}:weapon`), -S / 2, -S / 2);
       ctx.restore();
+      ctx.drawImage(getSprite(`${w.kind}:head`, tier3), x - S / 2, y - S / 2);
       if (w === sel) pxRing(ctx, w.pos.x, w.pos.y, 17, '#ffe66b');
     }
 
     for (const p of state.projectiles) {
-      const x = Math.round(p.pos.x), y = Math.round(p.pos.y);
-      const a = Math.atan2(p.vel.y, p.vel.x), dx = Math.round(Math.cos(a) * 3), dy = Math.round(Math.sin(a) * 3);
+      ctx.save();
+      ctx.translate(Math.round(p.pos.x), Math.round(p.pos.y));
+      ctx.rotate(Math.atan2(p.vel.y, p.vel.x)); // drawn pointing right, turned by the renderer
       if (p.kind === 'thorn') {
-        ctx.fillStyle = '#2e5e1e'; ctx.fillRect(x - dx, y - dy, 2, 2);
-        ctx.fillStyle = '#cfe86a'; ctx.fillRect(x, y, 2, 2); ctx.fillRect(x + dx, y + dy, 1, 1);
+        ctx.fillStyle = '#2e5e1e'; ctx.fillRect(-4, -1, 3, 2);
+        ctx.fillStyle = '#cfe86a'; ctx.fillRect(-1, -1, 4, 2);
+        ctx.fillStyle = '#eaffb0'; ctx.fillRect(3, -1, 2, 2);
       } else if (p.kind === 'shard') {
-        ctx.fillStyle = '#5d6068'; ctx.fillRect(x - 2, y - 2, 4, 4);
-        ctx.fillStyle = '#b4b9c2'; ctx.fillRect(x - 1, y - 1, 2, 2);
+        ctx.fillStyle = '#5d6068'; ctx.fillRect(-3, -2, 6, 4);
+        ctx.fillStyle = '#b4b9c2'; ctx.fillRect(-2, -1, 4, 2);
+        ctx.fillStyle = '#e4e7ec'; ctx.fillRect(1, -1, 2, 1);
       } else if (p.kind === 'bolt') {
-        ctx.fillStyle = '#1d4a8a'; ctx.fillRect(x - 3, y - 3, 6, 6);
-        ctx.fillStyle = '#6fd0ff'; ctx.fillRect(x - 2, y - 2, 4, 4);
-        ctx.fillStyle = '#e7fbff'; ctx.fillRect(x - 1, y - 2, 1, 1);
+        ctx.fillStyle = '#1d4a8a'; ctx.fillRect(-4, -3, 8, 6);
+        ctx.fillStyle = '#6fd0ff'; ctx.fillRect(-3, -2, 6, 4);
+        ctx.fillStyle = '#e7fbff'; ctx.fillRect(0, -2, 2, 1);
       } else {
-        ctx.fillStyle = 'rgba(111,208,255,0.8)'; ctx.fillRect(x - 6, y - 6, 12, 12);
-        ctx.fillStyle = '#e7fbff'; ctx.fillRect(x - 4, y - 5, 8, 2);
+        ctx.fillStyle = 'rgba(111,208,255,0.8)'; ctx.fillRect(-6, -6, 12, 12);
+        ctx.fillStyle = '#e7fbff'; ctx.fillRect(-4, -5, 8, 2);
       }
+      ctx.restore();
     }
 
     for (const e of state.effects) {
