@@ -1,0 +1,146 @@
+:root {
+  --bg: #120c08;
+  --wood: #3a2618;
+  --wood-dark: #24170e;
+  --wood-light: #6b4a2b;
+  --gold: #ffd84a;
+  --text: #f6ead2;
+  --muted: #b9a585;
+  --ok: #5cc24f;
+  --bad: #ef4a4a;
+  --font: 'Pixelify Sans', ui-monospace, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; touch-action: none; overscroll-behavior: none; }
+body { font-family: var(--font); color: var(--text); -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+#viewport { position: fixed; inset: 0; overflow: hidden; }
+#game {
+  position: absolute; left: 50%; top: 50%; width: 960px; height: 540px;
+  transform-origin: center center; background: var(--wood-dark); overflow: hidden;
+}
+button { font-family: var(--font); color: var(--text); cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
+.btn, #hud button, #panel button, #overlay button {
+  background: var(--wood-light); border: 2px solid #1a1009; border-radius: 0;
+  box-shadow: inset -2px -2px 0 rgba(0,0,0,.35), inset 2px 2px 0 rgba(255,255,255,.18);
+}
+button.primary { background: #3f8f36; }
+button:active:not(:disabled) { box-shadow: inset 2px 2px 0 rgba(0,0,0,.35); }
+
+/* ---------- HUD ---------- */
+#hud {
+  position: absolute; left: 0; top: 0; right: 0; height: 28px; display: flex; align-items: center; gap: 12px;
+  padding: 0 8px; background: var(--wood); border-bottom: 2px solid #1a1009; font-size: 14px;
+}
+.stat { display: flex; align-items: center; gap: 4px; }
+.spacer { flex: 1; }
+.ico { width: 10px; height: 10px; display: inline-block; image-rendering: pixelated; }
+.ico.heart { background: var(--bad); clip-path: polygon(50% 100%, 0 40%, 0 10%, 25% 0, 50% 20%, 75% 0, 100% 10%, 100% 40%); }
+.ico.coin { background: var(--gold); border-radius: 50%; box-shadow: inset -2px -2px 0 #c99a1e; }
+#money.admin { color: var(--gold); }
+#hud button { font-size: 12px; height: 22px; padding: 0 8px; }
+#codeForm { display: flex; gap: 2px; }
+#code { width: 56px; height: 22px; font-family: var(--font); font-size: 12px; background: var(--wood-dark); color: var(--text); border: 2px solid #1a1009; padding: 0 4px; }
+
+/* ---------- stage ---------- */
+#stage { position: absolute; left: 0; top: 28px; width: 768px; height: 512px; overflow: hidden; }
+#map { display: block; width: 768px; height: 512px; image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; }
+#toast {
+  position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 4px 10px; font-size: 14px;
+  background: rgba(20,12,8,.85); border: 2px solid var(--gold); color: var(--gold); opacity: 0; transition: opacity .2s; pointer-events: none;
+}
+#toast.show { opacity: 1; }
+
+/* ---------- shop (PC: sidebar) ---------- */
+#shop { position: absolute; right: 0; top: 28px; width: 192px; height: 512px; background: var(--wood); border-left: 2px solid #1a1009; padding: 8px; }
+.shop-title { font-size: 16px; color: var(--gold); text-align: center; margin-bottom: 6px; }
+#shopItems { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.shop-item {
+  display: flex; flex-direction: column; align-items: center; padding: 4px 2px; font-size: 12px;
+  background: var(--wood-dark); border: 2px solid #1a1009; box-shadow: inset 2px 2px 0 rgba(255,255,255,.08);
+}
+.shop-item img { width: 48px; height: 48px; image-rendering: pixelated; }
+.shop-item .cost { color: var(--gold); }
+.shop-item.poor .cost { color: var(--bad); }
+.shop-item.active { border-color: var(--gold); background: #4d3320; }
+#shopHint { margin-top: 10px; font-size: 12px; color: var(--muted); line-height: 1.3; }
+
+/* ---------- upgrade panel ---------- */
+#panel {
+  position: absolute; top: 0; left: 0; width: 236px; height: 512px; background: #24170e;
+  border-right: 2px solid #1a1009; padding: 8px; display: flex; flex-direction: column; gap: 6px; font-size: 12px;
+}
+#panel.right { left: auto; right: 0; border-right: 0; border-left: 2px solid #1a1009; }
+#panel[hidden] { display: none; }
+.ph { display: flex; align-items: center; gap: 6px; }
+.ph img { width: 40px; height: 40px; image-rendering: pixelated; }
+.ph .name { font-size: 16px; color: var(--gold); flex: 1; }
+.ph .close { width: 24px; height: 24px; padding: 0; }
+.modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
+.modes button { font-size: 11px; height: 22px; padding: 0; }
+.modes button.on { background: #b98a2a; color: #1a1009; }
+.paths { display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.path { background: var(--wood-dark); border: 2px solid #1a1009; padding: 4px; display: flex; flex-direction: column; gap: 3px; }
+.ptop { display: flex; justify-content: space-between; align-items: center; }
+.pname { color: var(--muted); }
+.pips { display: flex; gap: 2px; }
+.pip { width: 10px; height: 10px; background: #1a1009; border: 1px solid #5a4030; }
+.pip.on { background: var(--ok); border-color: #b6f59e; }
+.buy { display: grid; grid-template-columns: 1fr auto; text-align: left; padding: 3px 5px; gap: 0 6px; min-height: 40px; }
+.buy b { font-size: 12px; }
+.buy small { grid-column: 1; color: var(--muted); font-size: 10px; }
+.buy .price { grid-column: 2; grid-row: 1 / span 2; align-self: center; color: var(--gold); font-size: 13px; }
+.buy.poor .price { color: var(--bad); }
+.buy.lock { background: #2a1f18; }
+.sell { height: 28px; background: #8a3a2a !important; }
+
+/* ---------- overlay ---------- */
+#overlay { position: absolute; inset: 0; background: rgba(10,6,4,.7); display: flex; align-items: center; justify-content: center; }
+#overlay[hidden] { display: none; }
+#overlay .box { background: var(--wood); border: 3px solid #1a1009; padding: 20px 28px; text-align: center; box-shadow: 0 0 0 3px var(--wood-light); }
+#overlay h1 { color: var(--gold); margin: 0 0 8px; font-size: 32px; }
+#overlay p { margin: 0 0 14px; font-size: 16px; }
+#overlay button { font-size: 18px; padding: 6px 18px; }
+
+.phone-only { display: none; }
+
+/* =================== PHONE =================== */
+#game.phone { width: 768px; }
+#game.phone .phone-only { display: inline-block; }
+#game.phone #hud { height: 28px; font-size: 16px; gap: 14px; }
+#game.phone #hud button { height: 26px; font-size: 14px; min-width: 44px; }
+#game.phone #codeForm { display: none; }
+#game.phone #codeForm.open { display: flex; position: absolute; top: 32px; right: 120px; background: var(--wood); padding: 6px; border: 2px solid #1a1009; z-index: 5; }
+#game.phone #codeForm.open input, #game.phone #codeForm.open button { height: 40px; font-size: 18px; }
+#game.phone #codeForm.open input { width: 90px; }
+
+#game.phone #shop {
+  width: 168px; z-index: 4; transform: translateX(100%); transition: transform .18s ease-out; padding: 6px;
+}
+#game.phone #shop.open { transform: translateX(0); }
+#game.phone #shopTab {
+  position: absolute; left: -46px; top: 8px; width: 46px; height: 110px; writing-mode: vertical-rl; font-size: 14px;
+  background: var(--wood); border: 2px solid #1a1009; border-right: 0;
+}
+#game.phone #shopItems { grid-template-columns: 1fr; gap: 4px; }
+#game.phone .shop-item { flex-direction: row; gap: 8px; padding: 2px 6px; font-size: 16px; min-height: 66px; }
+#game.phone .shop-item img { width: 56px; height: 56px; }
+#game.phone #shopHint, #game.phone .shop-title { display: none; }
+
+#game.phone #panel {
+  top: auto; bottom: 0; left: 0; right: 0; width: auto; height: 214px; border-right: 0; border-top: 2px solid #1a1009;
+  display: grid; grid-template-columns: 170px 1fr; grid-template-rows: auto auto 1fr; gap: 6px; font-size: 14px;
+}
+#game.phone #panel.right { left: 0; right: 0; border-left: 0; }
+#game.phone #panel[hidden] { display: none; }
+#game.phone .ph { grid-column: 1; }
+#game.phone .modes { grid-column: 1; grid-template-columns: 1fr 1fr; }
+#game.phone .modes button { height: 34px; font-size: 14px; }
+#game.phone .sell { grid-column: 1; height: 44px; font-size: 16px; }
+#game.phone .paths { grid-column: 2; grid-row: 1 / span 3; flex-direction: row; }
+#game.phone .path { flex: 1; }
+#game.phone .buy { flex: 1; min-height: 70px; grid-template-columns: 1fr; }
+#game.phone .buy b { font-size: 15px; }
+#game.phone .buy small { font-size: 12px; }
+#game.phone .buy .price { grid-column: 1; grid-row: auto; font-size: 16px; }
+#game.phone .ph .close { width: 44px; height: 44px; font-size: 18px; }
