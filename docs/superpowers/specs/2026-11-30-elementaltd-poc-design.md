@@ -144,9 +144,10 @@ pop power carries into the children (overkill).
 | Stone | 7 (shell + 2 Purple) | 0.7 | shell breaks → **2 Purple** |
 
 - Base speed 1.0 = 60 logical px/s. All numbers are starting values for tuning.
-- **Overkill into splits (my call):** when a hit splits a slime, leftover pop power goes to
-  the **first** child only, never to both. This keeps high-pop attacks from doubling their
-  damage on every split.
+- **Overkill into splits (user's call):** leftover pop power goes through the layers into
+  **every** child. A pop-2 hit on a Red (→ 2 Purple) gives 2 Blue. In general, a hit gives
+  exactly what the slime would have become after that many layers, and money counts every
+  layer removed across all children.
 - **Stone trait:** the shell counts as 1 layer but only some attacks can damage it. A hit
   that breaks the shell spends **all** its pop power, so nothing carries into the children
   (my call: it makes Stone feel armored).
