@@ -1,6 +1,11 @@
 export const ADMIN_CODE = '999';
 export const START_MONEY = 650;
 
+/** Money per popped layer. Later rounds pay more so $12-18k upgrades stay reachable by round 80. */
+export function layerPay(round: number): number {
+  return 1 + Math.floor(round / 15);
+}
+
 export function sellValue(spent: number): number {
   return Math.floor(spent * 0.7);
 }

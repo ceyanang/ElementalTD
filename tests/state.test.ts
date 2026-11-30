@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { GameState } from '../src/game/state';
 import { WARRIORS } from '../src/data/warriors';
 import { sellValue } from '../src/game/economy';
+import { ROUNDS } from '../src/data/rounds';
 
 const run = (g: GameState, seconds: number) => { for (let i = 0; i < Math.round(seconds * 60); i++) g.tick(); };
 // First path row is y=112 (tile row 3) from x=-16 to x=176.
@@ -44,7 +45,7 @@ describe('GameState', () => {
     expect(g.economy.money).toBe(m + 1);
   });
 
-  it('nature thorns bounce off stone, earth breaks it', () => {
+  it('sharp thorns bounce off stone, blunt earth breaks it', () => {
     const g = new GameState();
     g.place('nature', NEAR_START);
     const s = g.spawnSlime('stone', 60);
@@ -143,9 +144,9 @@ describe('GameState', () => {
     expect(g.canPlace('nature', { x: 300, y: 200 })).toBe(true); // mid-round ok
   });
 
-  it('wins after round 10, loses at 0 lives', () => {
+  it('wins after the last round, loses at 0 lives', () => {
     const g = new GameState();
-    g.round = 9;
+    g.round = ROUNDS.length - 1;
     g.startRound();
     g['queue'] = [];
     g.tick();
