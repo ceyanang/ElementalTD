@@ -107,7 +107,7 @@ export class Renderer {
       ctx.restore();
       ctx.drawImage(getSprite(`${w.kind}:head`, w.tiers[2]), -S / 2, -S / 2);
       ctx.restore();
-      if (top >= 5) this.sparkles(w.pos.x, w.pos.y - lift, 19 * sc, glow, now, w.id);
+      if (top >= 5) this.sparkles(w.pos.x, w.pos.y - lift, 19 * sc, w.kind, now, w.id);
       if (w === sel) pxRing(ctx, w.pos.x, w.pos.y, 17 * sc, '#ffe66b');
     }
 
@@ -183,13 +183,16 @@ export class Renderer {
     ctx.restore();
   }
 
-  /** Little lights orbiting a max-tier warrior. */
-  private sparkles(x: number, y: number, r: number, color: string, now: number, id: number) {
+  /** Element-specific motes orbiting a max-tier warrior: leaves, rocks, wind streaks, droplets. */
+  private sparkles(x: number, y: number, r: number, kind: string, now: number, id: number) {
     const ctx = this.ctx;
-    ctx.fillStyle = color;
     for (let i = 0; i < 6; i++) {
       const a = now * 1.6 + id + (i / 6) * Math.PI * 2;
-      ctx.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r * 0.7), 2, 2);
+      const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r * 0.7;
+      if (kind === 'nature') { ctx.fillStyle = i % 2 ? '#5cc24f' : '#a7e36b'; ctx.save(); ctx.translate(px, py); ctx.rotate(a * 2); ctx.fillRect(-2, -1, 4, 2); ctx.restore(); }
+      else if (kind === 'earth') { ctx.fillStyle = i % 2 ? '#868a93' : '#ff9a3c'; ctx.fillRect(Math.round(px) - 1, Math.round(py) - 1, 3, 3); }
+      else if (kind === 'air') { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, r * (0.8 + (i % 3) * 0.12), a, a + 0.5); ctx.stroke(); }
+      else { ctx.fillStyle = i % 2 ? '#6fd0ff' : '#e7fbff'; ctx.beginPath(); ctx.ellipse(px, py, 1.4, 2, 0, 0, Math.PI * 2); ctx.fill(); }
     }
   }
 

@@ -109,76 +109,116 @@ const GOLD = '#ffd84a', GOLD_HI = '#fff3a6', WHITE = '#ffffff';
 /** Element glow colour, also used by the renderer for auras. */
 export const GLOW: Record<string, string> = { nature: '#c6ff6a', earth: '#ff9a3c', air: '#bdf1fa', water: '#6fd0ff' };
 
-/** Path 0 (power): the weapon grows more ornate with each upgrade. Drawn pointing right. */
-function weaponLevel(p: Pix, kind: string, lv: number) {
-  const gl = GLOW[kind];
-  if (lv >= 5) { // radiant starburst weapon
-    p.line(18, 16, 31, 16, GOLD).line(20, 10, 30, 4, gl).line(20, 22, 30, 28, gl).line(22, 6, 28, 12, gl).line(22, 26, 28, 20, gl);
-    p.circle(28, 16, 5, gl).circle(28, 16, 3, WHITE);
-    for (let a = 0; a < 8; a++) p.px(28 + Math.cos(a * 0.785) * 7, 16 + Math.sin(a * 0.785) * 7, WHITE);
-    return;
-  }
-  if (lv >= 4) { // flaring core
-    p.line(20, 10, 30, 5, GOLD).line(20, 22, 30, 27, GOLD);
-    p.ellipse(28, 16, 4, 5, gl).ellipse(28, 16, 2, 3, WHITE);
-    p.px(31, 16, gl).px(30, 12, gl).px(30, 20, gl);
-    return;
-  }
-  if (lv >= 3) { // twin blades fan out (major change)
-    p.line(19, 15, 30, 7, GOLD).line(19, 17, 30, 25, GOLD).line(20, 15, 31, 11, gl).line(20, 17, 31, 21, gl);
-    p.rect(19, 14, 2, 4, GOLD).circle(29, 16, 2, gl).px(29, 15, WHITE);
-    return;
-  }
-  if (lv >= 2) p.rect(20, 14, 1, 5, GOLD).rect(23, 13, 1, 7, GOLD).px(20, 13, GOLD_HI).px(23, 12, GOLD_HI);
-  if (lv >= 1) p.circle(29, 16, 1.5, gl).px(29, 15, WHITE);
+type LevelFn = (p: Pix, lv: number) => void;
+
+/** Filled triangle (peak) with its base on baseY. */
+function peak(p: Pix, cx: number, baseY: number, h: number, c: string, tip?: string) {
+  for (let i = 0; i < h; i++) p.rect(cx - Math.floor((i + 1) / 2) + 0, baseY - h + 1 + i, Math.floor((i + 1) / 2) * 2 + 1, 1, c);
+  if (tip) p.px(cx, baseY - h + 1, tip);
 }
 
-/** Path 1 (speed): cloak accents, then armour and wings. Symmetric. */
-function bodyLevel(p: Pix, kind: string, lv: number) {
-  const L = LOOKS[kind], gl = GLOW[kind];
-  if (lv >= 1) p.rect(7, 21, 18, 2, L.accent).rect(15, 20, 3, 4, GOLD).px(16, 21, GOLD_HI);
-  if (lv >= 2) {
-    p.circle(12, 28, 2, L.dark).circle(20, 28, 2, L.dark).px(11, 27, L.accent).px(19, 27, L.accent);
-    for (let a = 0; a < 15; a++) { const t = Math.PI + (a / 14) * Math.PI; p.px(16 + Math.cos(t) * 10.5, 18 + Math.sin(t) * 9.5, GOLD); }
-  }
-  if (lv >= 3) { // pauldrons and cape wings (major change)
-    p.line(6, 16, 0, 9, L.accent).line(26, 16, 31, 9, L.accent).line(6, 20, 0, 25, L.accent).line(26, 20, 31, 25, L.accent);
-    p.line(6, 18, 1, 17, L.cloak).line(26, 18, 30, 17, L.cloak);
-    p.circle(7, 17, 4, '#9aa0aa').circle(25, 17, 4, '#9aa0aa').px(6, 15, WHITE).px(24, 15, WHITE);
-    p.rect(3, 16, 8, 1, GOLD).rect(21, 16, 8, 1, GOLD);
-  }
-  if (lv >= 4) { // glowing emblem and wing edges
-    p.px(16, 24, gl).px(15, 25, gl).px(17, 25, gl).px(16, 26, gl).px(16, 25, WHITE);
-    p.line(0, 9, 0, 25, gl).line(31, 9, 31, 25, gl);
-  }
-}
+// ====================== WEAPON LAYER (path 1 of each warrior), drawn pointing right ======================
+const WEAPON: Record<string, LevelFn> = {
+  nature: (p, lv) => { // Thorns: bow gets barbed, then a volley, bramble, and a living heart
+    if (lv >= 1) p.px(21, 6, '#cfe86a').px(23, 6, '#cfe86a').px(21, 26, '#cfe86a').px(23, 26, '#cfe86a').px(25, 15, '#cfe86a').px(25, 17, '#cfe86a');
+    if (lv >= 2) { p.line(23, 9, 25, 13, '#5cc24f').line(25, 13, 24, 15, '#5cc24f').line(23, 23, 25, 19, '#5cc24f').line(25, 19, 24, 17, '#5cc24f').px(24, 10, '#2e5e1e').px(24, 22, '#2e5e1e'); }
+    if (lv >= 3) { p.line(17, 14, 27, 9, '#cfe86a').line(17, 18, 27, 23, '#cfe86a').px(28, 9, '#eaffb0').px(28, 23, '#eaffb0'); }
+    if (lv >= 4) { for (let a = 0; a < 6; a++) { const t = a * 1.047; p.line(24 + Math.cos(t) * 2, 16 + Math.sin(t) * 2, 24 + Math.cos(t) * 6, 16 + Math.sin(t) * 6, '#2e5e1e').px(24 + Math.cos(t) * 7, 16 + Math.sin(t) * 7, '#cfe86a'); } }
+    if (lv >= 5) { p.line(23, 16, 22, 6, '#3f9b3a').line(23, 16, 22, 26, '#3f9b3a').circle(22, 5, 2, '#5cc24f').circle(22, 27, 2, '#5cc24f'); p.circle(24, 16, 3, GLOW.nature).px(24, 16, WHITE).px(23, 15, WHITE); }
+  },
+  earth: (p, lv) => { // Spikes: stone fists grow spikes, crystal, a quake ring, a tectonic core
+    if (lv >= 1) p.px(26, 6, '#b4b9c2').px(25, 5, '#b4b9c2').px(26, 26, '#b4b9c2').px(25, 27, '#b4b9c2');
+    if (lv >= 2) { p.circle(23, 8, 5, '#868a93').circle(23, 24, 5, '#868a93').px(21, 6, '#b4b9c2').px(21, 22, '#b4b9c2'); p.line(26, 5, 30, 2, '#b4b9c2').line(26, 27, 30, 30, '#b4b9c2').line(28, 8, 31, 8, '#b4b9c2').line(28, 24, 31, 24, '#b4b9c2'); }
+    if (lv >= 3) { for (let a = 0; a < 28; a++) if (a % 4 !== 0) { const t = (a / 28) * 6.283; p.rect(16 + Math.cos(t) * 14.5, 16 + Math.sin(t) * 14.5, 2, 2, a % 2 ? '#7c7f86' : '#a7abb4'); } } // shockwave ring of rubble
+    if (lv >= 4) { p.line(21, 6, 24, 10, '#ff9a3c').line(24, 10, 22, 13, '#ff9a3c').line(21, 22, 24, 26, '#ff9a3c').line(24, 26, 22, 29, '#ff9a3c').line(26, 10, 30, 14, '#ffb347').line(26, 22, 30, 18, '#ffb347'); }
+    if (lv >= 5) { p.line(24, 12, 28, 16, '#ff9a3c').line(24, 20, 28, 16, '#ff9a3c').circle(29, 16, 4, '#ff9a3c').circle(29, 16, 2, '#ffe0a0').px(29, 16, WHITE); }
+  },
+  air: (p, lv) => { // Gust: the swirl becomes a funnel, a whirlwind, a cyclone, and the eye of a storm
+    if (lv >= 1) for (let a = 0; a < 26; a++) { const t = a * 0.42; p.px(16 + Math.cos(t) * (15 - a * 0.35), 16 + Math.sin(t) * (15 - a * 0.35), '#e8fbff'); }
+    if (lv >= 2) for (let i = 0; i < 5; i++) p.ellipse(22 + i * 2, 16, 1.2, 1.6 + i * 1.1, i % 2 ? '#7fd6e8' : '#e8fbff');
+    if (lv >= 3) for (let a = 0; a < 30; a++) { const t = a * 0.5; p.px(27 + Math.cos(t) * (1 + a * 0.2), 16 + Math.sin(t) * (1 + a * 0.2), '#ffffff'); }
+    if (lv >= 4) { for (let a = 0; a < 22; a++) { const t = a * 0.5 + 3.14; p.px(27 + Math.cos(t) * (1 + a * 0.28), 16 + Math.sin(t) * (1 + a * 0.28), '#7fd6e8'); } p.px(24, 6, '#8b5a2b').px(30, 25, '#8b5a2b').px(21, 26, '#7c7f86'); }
+    if (lv >= 5) { p.ellipse(27, 16, 8, 8, '#e8fbff').hole(27, 16, 5.5, 5.5).line(27, 9, 25, 14, '#ffe66b').line(25, 14, 28, 15, '#ffe66b').line(28, 15, 26, 22, '#ffe66b').circle(27, 16, 2, '#bdf1fa'); }
+  },
+  water: (p, lv) => { // Tide: the orb swells, a wave crests, a trident forms, a leviathan coils the staff
+    if (lv >= 1) p.circle(27, 9, 4, '#6fd0ff').px(26, 7, '#e7fbff').px(27, 7, '#e7fbff');
+    if (lv >= 2) p.px(22, 5, '#9be3ff').px(31, 12, '#9be3ff').px(23, 13, '#9be3ff').px(30, 3, '#9be3ff').px(21, 9, '#e7fbff');
+    if (lv >= 3) { p.ellipse(26, 8, 7, 5, '#4b93e6').hole(27, 10, 4.5, 3.5); p.line(20, 8, 24, 3, WHITE).line(24, 3, 30, 4, WHITE).px(31, 6, WHITE); p.circle(27, 9, 3, '#6fd0ff'); }
+    if (lv >= 4) { p.line(24, 6, 24, -2, GOLD).line(27, 6, 27, -2, GOLD).line(30, 6, 30, -2, GOLD).line(24, 6, 30, 6, GOLD).px(24, -1, GOLD_HI).px(30, -1, GOLD_HI); }
+    if (lv >= 5) { for (let i = 0; i < 6; i++) { p.line(13 + i * 2, 23 - i * 2 + 2, 15 + i * 2, 21 - i * 2 + 2, i % 2 ? '#2f6fc4' : '#9be3ff'); } p.ellipse(28, 8, 4, 3, '#1d4a8a').px(29, 7, WHITE).px(30, 9, WHITE).px(31, 9, WHITE).px(26, 6, '#6fd0ff').px(24, 8, '#6fd0ff'); }
+  },
+};
 
-/** Path 2 (reach): headgear from a band up to a radiant crown. Symmetric. */
-function headLevel(p: Pix, kind: string, lv: number) {
-  const L = LOOKS[kind], gl = GLOW[kind];
-  if (lv >= 1) p.rect(10, 11, 12, 1, L.accent).px(16, 11, gl);
-  if (lv >= 2) { for (let a = 0; a < 11; a++) { const t = Math.PI + (a / 10) * Math.PI; p.px(16 + Math.cos(t) * 7, 14 + Math.sin(t) * 7, GOLD); } p.px(10, 14, gl).px(22, 14, gl); }
-  if (lv >= 3) { // elemental crown (major change)
-    if (kind === 'nature') p.line(11, 8, 6, 2, '#8b5a2b').line(9, 5, 5, 5, '#8b5a2b').line(21, 8, 26, 2, '#8b5a2b').line(23, 5, 27, 5, '#8b5a2b').px(6, 1, gl).px(26, 1, gl);
-    if (kind === 'earth') p.line(11, 8, 9, 1, '#868a93').line(14, 7, 14, 0, '#b4b9c2').line(18, 7, 18, 0, '#b4b9c2').line(21, 8, 23, 1, '#868a93');
-    if (kind === 'air') p.line(10, 10, 2, 4, WHITE).line(10, 12, 2, 10, WHITE).line(22, 10, 30, 4, WHITE).line(22, 12, 30, 10, WHITE).line(9, 9, 3, 7, gl).line(23, 9, 29, 7, gl);
-    if (kind === 'water') p.line(11, 8, 8, 1, '#4b93e6').line(13, 7, 13, 0, gl).line(16, 6, 16, -1, '#e7fbff').line(19, 7, 19, 0, gl).line(21, 8, 24, 1, '#4b93e6');
-    p.circle(16, 10, 1.5, gl).px(16, 9, WHITE);
-  }
-  if (lv >= 4) p.circle(5, 12, 2, gl).circle(27, 12, 2, gl).px(5, 11, WHITE).px(27, 11, WHITE); // floating gems
-  if (lv >= 5) { // halo
-    p.ellipse(16, 4, 10, 3, GOLD).hole(16, 4, 8, 1.5);
-    p.px(5, 4, WHITE).px(27, 4, WHITE).px(16, 1, WHITE);
-  }
-}
+// ====================== BODY LAYER (path 2 of each warrior), symmetric ======================
+const BACK: Record<string, [string, string]> = { // lvl-5 cloak behind the body: [edge, fill]
+  nature: ['#2a6b2c', '#5cc24f'], earth: ['#8a2f12', '#ff9a3c'], air: ['#94b9cc', '#e8fbff'], water: ['#1d4a8a', '#4b93e6'],
+};
+const BODY: Record<string, LevelFn> = {
+  nature: (p, lv) => { // Growth: leaves, vines and flowers, then bark armour and an overgrown mantle
+    if (lv >= 1) p.ellipse(9, 13, 3, 1.6, '#5cc24f').ellipse(23, 13, 3, 1.6, '#5cc24f').px(9, 13, '#256b2b').px(23, 13, '#256b2b');
+    if (lv >= 2) { p.line(7, 22, 25, 14, '#3f7d2b').line(7, 23, 25, 15, '#3f7d2b').px(12, 20, '#ff7ab0').px(20, 16, '#ffe36b').px(16, 18, '#ff7ab0'); }
+    if (lv >= 3) { p.circle(6, 17, 4, '#8b5a2b').circle(26, 17, 4, '#8b5a2b').line(3, 17, 9, 17, '#5e3b17').line(23, 17, 29, 17, '#5e3b17'); p.ellipse(3, 12, 3, 6, '#5cc24f').ellipse(29, 12, 3, 6, '#5cc24f').line(3, 7, 3, 17, '#256b2b').line(29, 7, 29, 17, '#256b2b'); }
+    if (lv >= 4) { p.circle(6, 12, 2, '#ff7ab0').circle(26, 12, 2, '#ff7ab0').px(6, 12, '#ffe36b').px(26, 12, '#ffe36b'); p.px(12, 24, GLOW.nature).px(20, 25, GLOW.nature).px(15, 27, GLOW.nature).px(2, 20, GLOW.nature).px(30, 21, GLOW.nature); }
+  },
+  earth: (p, lv) => { // Magma: lava cracks spread, obsidian plates form, vents erupt
+    if (lv >= 1) p.line(11, 15, 14, 20, '#ff7a1a').line(14, 20, 12, 25, '#ff7a1a').line(21, 14, 18, 19, '#ff7a1a');
+    if (lv >= 2) { p.rect(8, 22, 16, 2, '#c8461c').px(10, 22, '#ffd84a').px(16, 23, '#ffd84a').px(21, 22, '#ffd84a').line(18, 19, 20, 24, '#ff7a1a'); }
+    if (lv >= 3) { p.ellipse(16, 19, 7, 5, '#2a2430').line(11, 19, 21, 19, '#ff7a1a').line(16, 15, 16, 24, '#ff7a1a'); p.circle(6, 17, 4, '#2a2430').circle(26, 17, 4, '#2a2430').line(3, 17, 9, 17, '#ff7a1a').line(23, 17, 29, 17, '#ff7a1a'); }
+    if (lv >= 4) { p.line(6, 13, 5, 7, '#ff7a1a').line(5, 7, 7, 3, '#ffd84a').line(26, 13, 27, 7, '#ff7a1a').line(27, 7, 25, 3, '#ffd84a').px(4, 9, '#ffb347').px(28, 9, '#ffb347').line(13, 17, 13, 23, '#ffd84a').line(19, 17, 19, 23, '#ffd84a'); }
+  },
+  air: (p, lv) => { // Stillness: frosty calm builds into a cloud mantle
+    if (lv >= 1) p.rect(9, 16, 14, 1, '#e8fbff').rect(11, 20, 10, 1, '#e8fbff').rect(13, 24, 6, 1, '#e8fbff');
+    if (lv >= 2) { for (let x = 9; x <= 23; x += 2) p.px(x, 27, WHITE).px(x + 1, 28, '#bdf1fa'); p.px(12, 14, WHITE).px(19, 17, WHITE).px(14, 22, WHITE).px(21, 23, WHITE).px(10, 19, WHITE); }
+    if (lv >= 3) { for (const [x, y] of [[6, 19], [26, 19], [9, 25], [23, 25], [16, 28]]) p.circle(x, y, 4, WHITE).px(x + 2, y + 2, '#cfe6f2').px(x + 1, y + 3, '#cfe6f2'); }
+    if (lv >= 4) { p.circle(7, 13, 3, WHITE).circle(25, 13, 3, WHITE).ellipse(16, 21, 3, 2, '#7fd6e8').px(16, 21, WHITE); }
+  },
+  water: (p, lv) => { // Stream: wave trim, scales, a waterfall cape and shell armour
+    if (lv >= 1) for (let x = 8; x <= 24; x++) p.px(x, 26 + (x % 4 < 2 ? 0 : 1), '#9be3ff');
+    if (lv >= 2) { for (let y = 15; y < 25; y += 3) for (let x = 9 + ((y / 3) % 2) * 2; x < 24; x += 4) p.px(x, y, '#6fd0ff').px(x + 1, y + 1, '#6fd0ff'); p.px(4, 13, '#e7fbff').px(28, 11, '#e7fbff').px(3, 18, '#9be3ff'); }
+    if (lv >= 3) { p.rect(4, 14, 3, 17, '#6fd0ff').rect(25, 14, 3, 17, '#6fd0ff').rect(5, 14, 1, 17, '#e7fbff').rect(26, 14, 1, 17, '#e7fbff'); p.circle(6, 15, 3, '#ffd7c8').circle(26, 15, 3, '#ffd7c8').line(4, 16, 8, 14, '#e8a98f').line(24, 14, 28, 16, '#e8a98f'); }
+    if (lv >= 4) { for (const x of [11, 14, 17, 20]) p.rect(x, 22, 2, 2, WHITE).px(x, 22, '#e7fbff'); p.px(9, 20, WHITE).px(23, 20, WHITE); }
+  },
+};
+
+// ====================== HEAD LAYER (path 3 of each warrior), symmetric ======================
+const HEAD: Record<string, LevelFn> = {
+  nature: (p, lv) => { // Reach: a sprig, glowing eyes, antlers, blossoms, a canopy of the world tree
+    if (lv >= 1) p.ellipse(12, 9, 2.5, 1.4, '#a7e36b').ellipse(20, 9, 2.5, 1.4, '#a7e36b').px(16, 8, '#a7e36b');
+    if (lv >= 2) p.px(14, 16, GLOW.nature).px(18, 16, GLOW.nature).px(13, 7, '#5cc24f').px(19, 7, '#5cc24f');
+    if (lv >= 3) p.line(11, 8, 6, 2, '#8b5a2b').line(9, 5, 5, 5, '#8b5a2b').line(21, 8, 26, 2, '#8b5a2b').line(23, 5, 27, 5, '#8b5a2b').line(8, 3, 6, 0, '#8b5a2b').line(24, 3, 26, 0, '#8b5a2b');
+    if (lv >= 4) p.circle(5, 5, 1.5, '#ff7ab0').circle(27, 5, 1.5, '#ff7ab0').circle(6, 0, 1.5, '#ff7ab0').circle(26, 0, 1.5, '#ff7ab0').px(5, 5, '#ffe36b').px(27, 5, '#ffe36b');
+    if (lv >= 5) { p.ellipse(16, 4, 11, 4, '#2a6b2c').ellipse(14, 3, 6, 2.5, '#3f9b3a').ellipse(21, 4, 4, 2, '#5cc24f').px(10, 6, '#e8453c').px(22, 6, '#e8453c').px(16, 6, '#e8453c').px(12, 2, '#a7e36b').px(19, 3, '#a7e36b'); }
+  },
+  earth: (p, lv) => { // Mountain: brow band, stone helm, peaks, crystals, a snow-capped summit
+    if (lv >= 1) p.rect(10, 10, 12, 2, '#868a93').px(11, 10, '#b4b9c2').px(15, 10, '#b4b9c2');
+    if (lv >= 2) p.ellipse(16, 10, 7, 4, '#868a93').rect(9, 12, 14, 1, '#5d6068').px(12, 8, '#b4b9c2').px(13, 8, '#b4b9c2').px(19, 9, '#5d6068');
+    if (lv >= 3) { peak(p, 10, 9, 6, '#868a93', '#b4b9c2'); peak(p, 22, 9, 6, '#868a93', '#b4b9c2'); peak(p, 16, 9, 9, '#a7abb4', WHITE); }
+    if (lv >= 4) { peak(p, 6, 11, 6, '#c67bff', WHITE); peak(p, 26, 11, 6, '#c67bff', WHITE); peak(p, 3, 14, 4, '#9a4fe0'); peak(p, 29, 14, 4, '#9a4fe0'); }
+    if (lv >= 5) { peak(p, 16, 10, 11, '#b4b9c2', WHITE); p.rect(15, 0, 3, 2, WHITE).circle(16, 5, 1.5, '#ff9a3c').px(16, 5, WHITE).circle(4, 4, 1.5, '#868a93').circle(28, 4, 1.5, '#868a93'); }
+  },
+  air: (p, lv) => { // Blades: a feather, small wings, spread wings, blade-feathers, a crown of wind blades
+    if (lv >= 1) p.line(21, 9, 25, 2, '#ffffff').line(22, 9, 26, 3, '#bdf1fa');
+    if (lv >= 2) p.line(9, 12, 4, 8, WHITE).line(9, 13, 3, 13, WHITE).line(23, 12, 28, 8, WHITE).line(23, 13, 29, 13, WHITE);
+    if (lv >= 3) p.line(10, 10, 2, 4, WHITE).line(10, 12, 1, 10, WHITE).line(10, 14, 2, 16, WHITE).line(22, 10, 30, 4, WHITE).line(22, 12, 31, 10, WHITE).line(22, 14, 30, 16, WHITE).line(9, 9, 3, 6, '#7fd6e8').line(23, 9, 29, 6, '#7fd6e8');
+    if (lv >= 4) p.line(2, 4, 0, 1, '#7fd6e8').line(30, 4, 31, 1, '#7fd6e8').line(1, 10, 0, 8, '#7fd6e8').line(31, 10, 31, 8, '#7fd6e8').line(2, 16, 0, 19, '#7fd6e8').line(30, 16, 31, 19, '#7fd6e8');
+    if (lv >= 5) { for (const [x, h, c] of [[10, 5, '#7fd6e8'], [13, 8, '#bdf1fa'], [16, 10, WHITE], [19, 8, '#bdf1fa'], [22, 5, '#7fd6e8']] as [number, number, string][]) p.line(x, 8, x, 8 - h, c).px(x, 8 - h - 1, WHITE); }
+  },
+  water: (p, lv) => { // Frost: flecks of ice, a frost rim, an icicle crown, crystal horns, a snowflake halo
+    if (lv >= 1) p.px(12, 9, WHITE).px(19, 8, WHITE).px(15, 7, '#e7fbff').px(22, 12, '#e7fbff');
+    if (lv >= 2) for (let a = 0; a < 11; a++) { const t = Math.PI + (a / 10) * Math.PI; p.px(16 + Math.cos(t) * 7, 14 + Math.sin(t) * 7, '#9be3ff'); }
+    if (lv >= 3) p.line(11, 8, 8, 1, '#4b93e6').line(13, 7, 13, 0, '#9be3ff').line(16, 6, 16, -1, '#e7fbff').line(19, 7, 19, 0, '#9be3ff').line(21, 8, 24, 1, '#4b93e6');
+    if (lv >= 4) { p.line(10, 10, 3, 4, '#9be3ff').line(10, 12, 3, 10, '#9be3ff').line(22, 10, 29, 4, '#9be3ff').line(22, 12, 29, 10, '#9be3ff').px(2, 3, WHITE).px(2, 9, WHITE).px(30, 3, WHITE).px(30, 9, WHITE); }
+    if (lv >= 5) { p.ellipse(16, 4, 10, 3, '#9be3ff').hole(16, 4, 8, 1.5).line(16, 0, 16, 7, WHITE).line(12, 4, 20, 4, WHITE).line(13, 1, 19, 7, '#e7fbff').line(19, 1, 13, 7, '#e7fbff'); }
+  },
+};
 
 /** Upright cloak/body: symmetric, never rotated. `lv` is the speed-path level. */
 function warriorBody(kind: string, lv: number): HTMLCanvasElement {
   const L = LOOKS[kind], p = new Pix();
-  if (lv >= 5) p.ellipse(16, 20, 15.5, 11.5, L.dark).ellipse(16, 20, 14, 10, GLOW[kind]); // flowing aura-cape behind
+  if (lv >= 5) p.ellipse(16, 20, 15.5, 11.5, BACK[kind][0]).ellipse(16, 20, 14, 10, BACK[kind][1]); // elemental mantle behind
   p.ellipse(16, 18, 11, 10, L.cloak).shade(16, 18, 10, L.cloak, L.dark);
   p.rect(10, 26, 12, 2, L.dark);
-  bodyLevel(p, kind, lv);
+  BODY[kind](p, lv);
   return p.outline(OUT).canvas();
 }
 
@@ -186,7 +226,7 @@ function warriorBody(kind: string, lv: number): HTMLCanvasElement {
 function warriorWeapon(kind: string, lv: number): HTMLCanvasElement {
   const p = new Pix();
   LOOKS[kind].extra(p);
-  weaponLevel(p, kind, lv);
+  WEAPON[kind](p, lv);
   return p.outline(OUT).canvas();
 }
 
@@ -197,7 +237,7 @@ function warriorHead(kind: string, lv: number): HTMLCanvasElement {
   p.circle(16, 14, 7, L.hood);
   p.ellipse(16, 16, 4, 3.5, SKIN);
   p.px(14, 16, OUT).px(18, 16, OUT);
-  headLevel(p, kind, lv);
+  HEAD[kind](p, lv);
   return p.outline(OUT).canvas();
 }
 
