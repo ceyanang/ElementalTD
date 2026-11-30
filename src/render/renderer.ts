@@ -2,7 +2,7 @@ import { MAP, MAP_H, MAP_W, TILE } from '../data/map';
 import type { WarriorKind } from '../data/warriors';
 import type { Vec } from '../game/path';
 import type { GameState } from '../game/state';
-import { getSprite, S } from './sprites';
+import { getSprite, GLOW, S } from './sprites';
 
 export type UiView = { selectedId: number | null; ghost: { kind: WarriorKind; pos: Vec; ok: boolean; range: number } | null };
 
@@ -87,20 +87,28 @@ export class Renderer {
     }
 
     for (const w of state.warriors) {
-      const tier3 = w.tiers.some((t) => t >= 3) ? 1 : 0;
+      const top = Math.max(...w.tiers), glow = GLOW[w.kind];
+      const sc = [1, 1, 1.04, 1.14, 1.24, 1.34][top];
+      const lift = top >= 5 ? 3 + Math.sin(now * 3 + w.id) * 1.5 : 0; // top-tier warriors hover
       const x = Math.round(w.pos.x), y = Math.round(w.pos.y);
+      if (top >= 3) this.runes(w.pos, glow, top, now);
       ctx.fillStyle = 'rgba(0,0,0,0.25)';
       ctx.beginPath();
-      ctx.ellipse(w.pos.x, w.pos.y + 11, 11, 3.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(w.pos.x, w.pos.y + 11 * sc, 11 * sc, 3.5 * sc, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.drawImage(getSprite(`${w.kind}:body`), x - S / 2, y - S / 2);
+      if (top >= 4) this.glowBall(w.pos.x, w.pos.y - lift, 20 * sc, glow, top >= 5 ? 0.5 : 0.3);
+      ctx.save();
+      ctx.translate(x, y - lift);
+      ctx.scale(sc, sc);
+      ctx.drawImage(getSprite(`${w.kind}:body`, w.tiers[1]), -S / 2, -S / 2);
       ctx.save(); // only the weapon turns; it rotates at render resolution, off the art grid
-      ctx.translate(x, y);
       ctx.rotate(w.facing);
-      ctx.drawImage(getSprite(`${w.kind}:weapon`), -S / 2, -S / 2);
+      ctx.drawImage(getSprite(`${w.kind}:weapon`, w.tiers[0]), -S / 2, -S / 2);
       ctx.restore();
-      ctx.drawImage(getSprite(`${w.kind}:head`, tier3), x - S / 2, y - S / 2);
-      if (w === sel) pxRing(ctx, w.pos.x, w.pos.y, 17, '#ffe66b');
+      ctx.drawImage(getSprite(`${w.kind}:head`, w.tiers[2]), -S / 2, -S / 2);
+      ctx.restore();
+      if (top >= 5) this.sparkles(w.pos.x, w.pos.y - lift, 19 * sc, glow, now, w.id);
+      if (w === sel) pxRing(ctx, w.pos.x, w.pos.y, 17 * sc, '#ffe66b');
     }
 
     for (const p of state.projectiles) {
@@ -148,6 +156,40 @@ export class Renderer {
       ctx.globalAlpha = 0.75;
       ctx.drawImage(getSprite(g.kind), Math.round(g.pos.x - S / 2), Math.round(g.pos.y - S / 2));
       ctx.globalAlpha = 1;
+    }
+  }
+
+  /** Rotating rune circle on the ground (tier 3+); a second counter-rotating one at tier 4+. */
+  private runes(p: Vec, color: string, top: number, now: number) {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.strokeStyle = color; ctx.globalAlpha = 0.65; ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.lineDashOffset = -now * 10;
+    ctx.beginPath(); ctx.ellipse(p.x, p.y + 10, 17, 7, 0, 0, Math.PI * 2); ctx.stroke();
+    if (top >= 4) {
+      ctx.lineDashOffset = now * 14;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y + 10, 22, 9, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  private glowBall(x: number, y: number, r: number, color: string, alpha: number) {
+    const ctx = this.ctx;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, color); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  /** Little lights orbiting a max-tier warrior. */
+  private sparkles(x: number, y: number, r: number, color: string, now: number, id: number) {
+    const ctx = this.ctx;
+    ctx.fillStyle = color;
+    for (let i = 0; i < 6; i++) {
+      const a = now * 1.6 + id + (i / 6) * Math.PI * 2;
+      ctx.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r * 0.7), 2, 2);
     }
   }
 

@@ -5,7 +5,7 @@ import { DT, GameState } from '../game/state';
 import { TARGET_MODES } from '../game/targeting';
 import { canBuy } from '../game/upgrades';
 import { Renderer, type UiView } from '../render/renderer';
-import { getSprite } from '../render/sprites';
+import { getSprite, tiersCode } from '../render/sprites';
 import { computeLayout, toLogical, type Layout } from './layout';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -224,9 +224,8 @@ export class Ui {
       return `<div class="path"><div class="ptop"><span class="pname">${p.name}</span><span class="pips">${pips}</span></div>${btn}</div>`;
     }).join('');
     const modes = TARGET_MODES.map((m) => `<button data-mode="${m}" class="${w.mode === m ? 'on' : ''}">${MODE_LABEL[m]}</button>`).join('');
-    const variant = w.tiers.some((t) => t >= 3) ? '-2' : '';
     panel.innerHTML = `
-      <div class="ph"><img src="${getSprite(w.kind + variant).toDataURL()}" alt=""><span class="name">${def.name}</span><button class="close" aria-label="Close">X</button></div>
+      <div class="ph"><img src="${getSprite(w.kind, tiersCode(w.tiers)).toDataURL()}" alt=""><span class="name">${def.name}</span><button class="close" aria-label="Close">X</button></div>
       <div class="modes">${modes}</div>
       <div class="paths">${paths}</div>
       <button class="sell">Sell $${sellValue(w.spent)}</button>`;
