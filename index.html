@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#120c08" />
+  <title>Elemental TD</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;700&display=swap" rel="stylesheet" />
+  <script type="module" crossorigin src="./assets/index-BYmwOUCn.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-fdd3Coil.css">
+</head>
+<body>
+  <div id="viewport">
+    <div id="game">
+      <header id="hud">
+        <div class="stat" title="Lives"><span class="ico heart"></span><span id="lives">100</span></div>
+        <div class="stat" title="Money"><span class="ico coin"></span><span id="money">650</span></div>
+        <div class="stat" title="Round">Round <span id="round">0</span>/<span id="roundMax">80</span></div>
+        <div class="spacer"></div>
+        <button id="keyBtn" class="phone-only" aria-label="Enter code">KEY</button>
+        <form id="codeForm" autocomplete="off">
+          <input id="code" placeholder="code" inputmode="numeric" maxlength="8" aria-label="Code" />
+          <button type="submit">Go</button>
+        </form>
+        <button id="speed" aria-label="Game speed">x1</button>
+        <button id="start" class="primary">Start</button>
+      </header>
+      <div id="stage">
+        <canvas id="map"></canvas>
+        <div id="panel" hidden></div>
+        <div id="toast"></div>
+      </div>
+      <aside id="shop">
+        <button id="shopTab" class="phone-only" aria-label="Warriors">WARRIORS</button>
+        <div class="shop-title">Warriors</div>
+        <div id="shopItems"></div>
+        <div id="shopHint"></div>
+      </aside>
+      <div id="info" hidden>
+        <div class="info-box">
+          <div class="info-head"><img id="infoImg" alt=""><div class="info-title"><div id="infoName"></div><div id="infoBlurb"></div></div><button id="infoClose" aria-label="Close">X</button></div>
+          <div id="infoStats"></div>
+          <div id="infoPaths"></div>
+          <div id="infoNote">Upgrade at most two paths. Only one path can go past tier 2.</div>
+        </div>
+      </div>
+      <div id="overlay" hidden>
+        <div class="box">
+          <h1 id="overTitle"></h1>
+          <p id="overText"></p>
+          <button id="restart" class="primary">Play again</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
