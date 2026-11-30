@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { Economy, sellValue } from '../src/game/economy';
+import { Economy, layerPay, sellValue } from '../src/game/economy';
 
 describe('Economy', () => {
   it('spends and affords', () => {
@@ -21,4 +21,10 @@ describe('Economy', () => {
   });
   it('ignores other codes', () => expect(new Economy().enterCode('123')).toBe(false));
   it('sell value', () => expect(sellValue(1000)).toBe(700));
+});
+
+describe('layerPay', () => {
+  it('steps up every 15 rounds', () => {
+    expect([1, 14, 15, 29, 30, 45, 80].map(layerPay)).toEqual([1, 1, 2, 2, 3, 4, 6]);
+  });
 });

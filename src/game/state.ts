@@ -1,11 +1,11 @@
 import { MAP, isBuildable } from '../data/map';
 import { ROUNDS } from '../data/rounds';
-import { BASE_SPEED, SLIMES, type SlimeKind } from '../data/slimes';
+import { BASE_SPEED, BOSS_PAY_PER_HP, BOSS_PUSH_SCALE, MAX_PUSH_TOTAL, REGROW_EVERY, SLIMES, isBoss, type DamageType, type SlimeKind } from '../data/slimes';
 import { WARRIORS, type Stats, type WarriorKind } from '../data/warriors';
-import { Economy, sellValue } from './economy';
+import { Economy, layerPay, sellValue } from './economy';
 import { Path, type Vec } from './path';
-import { popResult, totalLayers } from './slime';
-import { inRange, pickTargets, type TargetMode } from './targeting';
+import { leakCost, popResult, regrowStep } from './slime';
+import { canSee, inRange, pickTargets, type TargetMode } from './targeting';
 import { canBuy, computeStats, type Tiers } from './upgrades';
 
 export const DT = 1 / 60;
@@ -13,11 +13,31 @@ export const START_LIVES = 100;
 export const MIN_PATH_GAP = 24;
 export const WARRIOR_GAP = 28;
 
+export type Traits = { camo?: boolean; regrow?: boolean; fort?: boolean };
+
 export type Slime = {
   id: number; kind: SlimeKind; dist: number; pos: Vec;
   slowPct: number; slowT: number; frozenT: number; stunT: number;
-  burnRate: number; burnT: number; burnAcc: number; burnBreaks: boolean;
+  burnRate: number; burnT: number; burnAcc: number; burnTypes: DamageType[];
+  /** Boss hit points (0 for layered slimes). */
+  hp: number; maxHp: number;
+  /** Shell hits left before it breaks (2 when fortified). Fortified bosses have double HP, but their children are not fortified. */
+  shellHp: number;
+  camo: boolean; regrow: boolean; fort: boolean;
+  /** The highest kind this slime can regrow back to. */
+  cap: SlimeKind; regrowT: number;
+  /** Total px this slime has been pushed back by Air (capped at MAX_PUSH_TOTAL). */
+  pushed: number;
 };
+
+/** The damage types an attack carries. */
+export function typesOf(st: Pick<Stats, 'sharp' | 'blunt' | 'magic'>): DamageType[] {
+  const t: DamageType[] = [];
+  if (st.sharp) t.push('sharp');
+  if (st.blunt) t.push('blunt');
+  if (st.magic) t.push('magic');
+  return t;
+}
 
 export type Warrior = {
   id: number; kind: WarriorKind; pos: Vec; tiers: Tiers; spent: number; mode: TargetMode;
@@ -47,7 +67,8 @@ export class GameState {
   path = new Path(MAP.waypoints);
   time = 0;
   private nextId = 1;
-  private queue: { kind: SlimeKind; at: number }[] = [];
+  private queue: { kind: SlimeKind; at: number; traits: Traits }[] = [];
+  private payAcc = 0;
   private waveT = 0;
 
   // ---------- commands ----------
@@ -59,7 +80,8 @@ export class GameState {
     let t = 0;
     this.queue = [];
     for (const g of ROUNDS[this.round - 1]) {
-      for (let i = 0; i < g.count; i++) { this.queue.push({ kind: g.kind, at: t }); t += g.gap; }
+      const traits: Traits = { camo: g.camo, regrow: g.regrow, fort: g.fort };
+      for (let i = 0; i < g.count; i++) { this.queue.push({ kind: g.kind, at: t, traits }); t += g.gap; }
     }
     return true;
   }
@@ -114,10 +136,15 @@ export class GameState {
     return this.warriors.find((w) => w.id === id);
   }
 
-  spawnSlime(kind: SlimeKind, dist = 0): Slime {
+  spawnSlime(kind: SlimeKind, dist = 0, traits: Traits = {}): Slime {
+    const def = SLIMES[kind];
+    const fort = !!traits.fort;
+    const hp = def.hp !== undefined ? def.hp * (fort ? 2 : 1) : 0;
     const s: Slime = {
       id: this.nextId++, kind, dist, pos: this.path.pointAt(dist),
-      slowPct: 0, slowT: 0, frozenT: 0, stunT: 0, burnRate: 0, burnT: 0, burnAcc: 0, burnBreaks: false,
+      slowPct: 0, slowT: 0, frozenT: 0, stunT: 0, burnRate: 0, burnT: 0, burnAcc: 0, burnTypes: [],
+      hp, maxHp: hp, shellHp: def.shell && fort ? 2 : 1,
+      camo: !!traits.camo, regrow: !!traits.regrow, fort, cap: kind, regrowT: 0, pushed: 0,
     };
     this.slimes.push(s);
     return s;
@@ -144,25 +171,27 @@ export class GameState {
 
   private spawnTick(): void {
     this.waveT += DT;
-    while (this.queue.length && this.queue[0].at <= this.waveT) this.spawnSlime(this.queue.shift()!.kind);
+    while (this.queue.length && this.queue[0].at <= this.waveT) { const q = this.queue.shift()!; this.spawnSlime(q.kind, 0, q.traits); }
   }
 
   /** Recomputes each warrior's effective stats from Air buffs (strongest in range wins). */
   refreshBuffs(): void {
     for (const w of this.warriors) {
-      let spd = 0, rng = 0, stone = false;
+      let spd = 0, rng = 0, blunt = false, det = false;
       for (const a of this.warriors) {
         if (a === w || a.kind !== 'air') continue;
         if (!inRange(a.pos, a.stats.range, w.pos)) continue;
         spd = Math.max(spd, a.stats.buffSpeed);
         rng = Math.max(rng, a.stats.buffRange);
-        stone ||= a.stats.buffBreaksStone;
+        blunt ||= a.stats.buffBlunt;
+        det ||= a.stats.buffDetect;
       }
       w.eff = {
         ...w.stats,
         interval: w.stats.interval / (1 + spd),
         range: w.stats.range * (1 + rng),
-        breaksStone: w.stats.breaksStone || stone,
+        blunt: w.stats.blunt || blunt,
+        detect: w.stats.detect || det,
       };
     }
   }
@@ -181,7 +210,7 @@ export class GameState {
       s.stunT = Math.max(0, s.stunT - DT);
       for (const p of this.pools) {
         if (Math.hypot(p.pos.x - s.pos.x, p.pos.y - s.pos.y) <= p.r) {
-          s.burnRate = Math.max(s.burnRate, 2); s.burnT = Math.max(s.burnT, 1); s.burnBreaks = true;
+          s.burnRate = Math.max(s.burnRate, 2); s.burnT = Math.max(s.burnT, 1); s.burnTypes = ['blunt'];
         }
       }
       if (s.burnT > 0) {
@@ -189,15 +218,23 @@ export class GameState {
         s.burnAcc += DT * s.burnRate;
         if (s.burnAcc >= 1) {
           s.burnAcc -= 1;
-          const kids = this.damage(s, 1, s.burnBreaks);
+          const kids = this.damage(s, 1, s.burnTypes);
           if (kids) continue;
+        }
+      }
+      if (s.regrow && s.kind !== s.cap) {
+        s.regrowT += DT;
+        if (s.regrowT >= REGROW_EVERY) {
+          s.regrowT = 0;
+          const up = regrowStep(s.cap, s.kind);
+          if (up) s.kind = up;
         }
       }
       if (s.frozenT > 0 || s.stunT > 0) continue;
       const slow = Math.max(s.slowT > 0 ? s.slowPct : 0, this.auraSlowAt(s.pos));
       s.dist += BASE_SPEED * SLIMES[s.kind].speed * (1 - slow) * DT;
       if (s.dist >= this.path.length) {
-        this.lives -= totalLayers(s.kind);
+        this.lives -= leakCost(s.kind);
         this.remove(s);
       } else {
         s.pos = this.path.pointAt(s.dist);
@@ -210,32 +247,50 @@ export class GameState {
     if (i >= 0) this.slimes.splice(i, 1);
   }
 
-  /** Pops `pop` layers off a slime. Returns the children (possibly empty), or null if blocked. */
-  damage(s: Slime, pop: number, breaksStone: boolean): Slime[] | null {
+  /** Pops `pop` layers (or boss HP) off a slime. Returns the children (possibly empty), or null if nothing popped. */
+  damage(s: Slime, pop: number, types: DamageType[]): Slime[] | null {
     if (!this.slimes.includes(s) || pop <= 0) return null;
-    const r = popResult(s.kind, pop, breaksStone);
-    if (r.blocked) {
-      this.effects.push({ kind: 'bounce', pos: { ...s.pos }, r: 10, t: 0, ttl: 0.25 });
-      return null;
+    const def = SLIMES[s.kind];
+    let survivors: SlimeKind[];
+    if (def.hp !== undefined) {
+      const dealt = Math.min(pop, s.hp);
+      s.hp -= dealt;
+      this.payAcc += dealt * BOSS_PAY_PER_HP;
+      const whole = Math.floor(this.payAcc);
+      this.economy.earn(whole);
+      this.payAcc -= whole;
+      if (s.hp > 0) return null;
+      survivors = [...def.children];
+    } else {
+      const r = popResult(s.kind, pop, types);
+      if (r.blocked) {
+        this.effects.push({ kind: 'bounce', pos: { ...s.pos }, r: 10, t: 0, ttl: 0.25 });
+        return null;
+      }
+      if (def.shell && s.shellHp > 1) { s.shellHp--; return null; }
+      this.economy.earn(r.layersPopped * layerPay(this.round));
+      survivors = r.survivors;
     }
-    this.economy.earn(r.layersPopped);
     this.remove(s);
-    return r.survivors.map((k, i) => {
-      const c = this.spawnSlime(k, Math.max(0, s.dist - i * 8));
+    // A single-child step keeps its regrow ceiling; a split or boss death starts fresh ceilings.
+    const keepCap = survivors.length === 1 && def.hp === undefined && !def.shell;
+    return survivors.map((k, i) => {
+      const c = this.spawnSlime(k, Math.max(0, s.dist - i * 8), { camo: s.camo, regrow: s.regrow, fort: s.fort && def.hp === undefined });
+      if (keepCap) c.cap = s.cap;
       c.slowPct = s.slowPct; c.slowT = s.slowT; c.frozenT = s.frozenT; c.stunT = s.stunT;
-      c.burnRate = s.burnRate; c.burnT = s.burnT; c.burnBreaks = s.burnBreaks;
+      c.burnRate = s.burnRate; c.burnT = s.burnT; c.burnTypes = s.burnTypes; c.pushed = s.pushed;
       return c;
     });
   }
 
   /** Damage plus on-hit effects (slow, freeze, burn, stun). Returns the slimes now standing where it was. */
   private hit(s: Slime, st: Stats, pop = st.pop): Slime[] {
-    const kids = pop > 0 ? this.damage(s, pop, st.breaksStone) : null;
+    const kids = pop > 0 ? this.damage(s, pop, typesOf(st)) : null;
     const affected = kids ?? (this.slimes.includes(s) ? [s] : []);
     for (const t of affected) this.applyStatus(t, st);
     if (st.freezeDur > 0 && st.freezeRadius > 0) {
       for (const o of this.slimes) {
-        if (Math.hypot(o.pos.x - s.pos.x, o.pos.y - s.pos.y) <= st.freezeRadius) o.frozenT = Math.max(o.frozenT, st.freezeDur);
+        if (!isBoss(o.kind) && Math.hypot(o.pos.x - s.pos.x, o.pos.y - s.pos.y) <= st.freezeRadius) o.frozenT = Math.max(o.frozenT, st.freezeDur);
       }
       this.effects.push({ kind: 'freeze', pos: { ...s.pos }, r: st.freezeRadius, t: 0, ttl: 0.4 });
     }
@@ -244,9 +299,11 @@ export class GameState {
 
   private applyStatus(t: Slime, st: Stats): void {
     if (st.slowPct > 0) { t.slowPct = Math.max(t.slowT > 0 ? t.slowPct : 0, st.slowPct); t.slowT = Math.max(t.slowT, st.slowDur); }
-    if (st.freezeDur > 0) t.frozenT = Math.max(t.frozenT, st.freezeDur);
-    if (st.stun > 0) t.stunT = Math.max(t.stunT, st.stun);
-    if (st.burnRate > 0) { t.burnRate = Math.max(t.burnRate, st.burnRate); t.burnT = Math.max(t.burnT, st.burnDur); t.burnBreaks = st.breaksStone; }
+    if (!isBoss(t.kind)) {
+      if (st.freezeDur > 0) t.frozenT = Math.max(t.frozenT, st.freezeDur);
+      if (st.stun > 0) t.stunT = Math.max(t.stunT, st.stun);
+    }
+    if (st.burnRate > 0) { t.burnRate = Math.max(t.burnRate, st.burnRate); t.burnT = Math.max(t.burnT, st.burnDur); t.burnTypes = typesOf(st); }
   }
 
   private warriorTick(w: Warrior): void {
@@ -257,7 +314,7 @@ export class GameState {
     if (st.burstEvery > 0) {
       w.burstT += DT;
       if (w.burstT >= st.burstEvery) {
-        const targets = this.slimes.filter((s) => inRange(w.pos, range, s.pos));
+        const targets = this.slimes.filter((s) => canSee(s, st.detect) && inRange(w.pos, range, s.pos));
         if (targets.length) {
           w.burstT = 0;
           for (const s of targets) this.hit(s, st, st.burstPop);
@@ -269,18 +326,18 @@ export class GameState {
       w.freezeT += DT;
       if (w.freezeT >= st.mapFreezeEvery && this.slimes.length) {
         w.freezeT = 0;
-        for (const s of this.slimes) s.frozenT = Math.max(s.frozenT, st.mapFreezeDur);
+        for (const s of this.slimes) if (!isBoss(s.kind)) s.frozenT = Math.max(s.frozenT, st.mapFreezeDur);
         this.effects.push({ kind: 'freeze', pos: { ...w.pos }, r: 900, t: 0, ttl: 0.6 });
       }
     }
     if (w.cooldown > 0) return;
 
     if (w.kind === 'earth') {
-      if (!this.slimes.some((s) => inRange(w.pos, range, s.pos))) return;
+      if (!this.slimes.some((s) => canSee(s, st.detect) && inRange(w.pos, range, s.pos))) return;
       w.cooldown = st.interval;
       w.attackCount++;
       if (st.ring) {
-        for (const s of this.slimes.filter((s) => inRange(w.pos, range, s.pos))) this.hit(s, st);
+        for (const s of this.slimes.filter((s) => canSee(s, st.detect) && inRange(w.pos, range, s.pos))) this.hit(s, st);
         this.effects.push({ kind: 'ring', pos: { ...w.pos }, r: range, t: 0, ttl: 0.35 });
       } else {
         for (let v = 0; v < st.volleys; v++) {
@@ -292,14 +349,14 @@ export class GameState {
         }
       }
       if (st.lavaPools) {
-        const t = pickTargets('first', w.pos, range, this.slimes, 1)[0];
+        const t = pickTargets('first', w.pos, range, this.slimes, 1, st.detect)[0];
         if (t) this.pools.push({ pos: { ...t.pos }, r: 22, t: 4 });
       }
       return;
     }
 
     const count = w.kind === 'air' ? Math.max(st.pushTargets, st.pop > 0 ? st.pierce : 0) : 1;
-    const targets = pickTargets(w.mode, w.pos, range, this.slimes, count);
+    const targets = pickTargets(w.mode, w.pos, range, this.slimes, count, st.detect);
     if (!targets.length) return;
     w.cooldown = st.interval;
     w.attackCount++;
@@ -308,7 +365,10 @@ export class GameState {
 
     if (w.kind === 'air') {
       targets.forEach((s, i) => {
-        if (i < st.pushTargets) { s.dist = Math.max(0, s.dist - st.push); s.pos = this.path.pointAt(s.dist); }
+        if (i < st.pushTargets) {
+          const amt = Math.min(st.push * (isBoss(s.kind) ? BOSS_PUSH_SCALE : 1), Math.max(0, MAX_PUSH_TOTAL - s.pushed), s.dist);
+          s.dist -= amt; s.pushed += amt; s.pos = this.path.pointAt(s.dist);
+        }
         if (st.pop > 0 && i < st.pierce) this.hit(s, st);
         else this.applyStatus(s, st);
       });
@@ -317,7 +377,7 @@ export class GameState {
     }
 
     if (w.kind === 'water' && st.waveEveryN > 0 && w.attackCount % st.waveEveryN === 0) {
-      for (const s of [...this.slimes]) this.hit(s, st, st.wavePop);
+      for (const s of [...this.slimes]) if (canSee(s, st.detect)) this.hit(s, st, st.wavePop);
       this.effects.push({ kind: 'tide', pos: { ...w.pos }, r: 900, t: 0, ttl: 0.6 });
       return;
     }
@@ -347,7 +407,7 @@ export class GameState {
       p.life -= DT;
       for (const s of [...this.slimes]) {
         if (p.pierce <= 0) break;
-        if (p.hit.has(s.id) || !this.slimes.includes(s)) continue;
+        if (p.hit.has(s.id) || !this.slimes.includes(s) || !canSee(s, p.src.detect)) continue;
         if (Math.hypot(s.pos.x - p.pos.x, s.pos.y - p.pos.y) > p.r + 10) continue;
         p.hit.add(s.id);
         p.pierce--;
@@ -356,7 +416,7 @@ export class GameState {
         for (const c of after) p.hit.add(c.id);
         if (p.src.splash > 0) {
           const near = this.slimes
-            .filter((o) => !p.hit.has(o.id) && Math.hypot(o.pos.x - center.x, o.pos.y - center.y) <= p.src.splash)
+            .filter((o) => !p.hit.has(o.id) && canSee(o, p.src.detect) && Math.hypot(o.pos.x - center.x, o.pos.y - center.y) <= p.src.splash)
             .slice(0, p.src.splashCount);
           for (const o of near) for (const c of this.hit(o, p.src)) p.hit.add(c.id);
           this.effects.push({ kind: 'splash', pos: center, r: p.src.splash, t: 0, ttl: 0.3 });

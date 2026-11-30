@@ -1,3 +1,4 @@
+import { ROUNDS } from '../data/rounds';
 import { WARRIORS, WARRIOR_KINDS, type WarriorKind } from '../data/warriors';
 import { sellValue } from '../game/economy';
 import type { Vec } from '../game/path';
@@ -248,16 +249,17 @@ export class Ui {
     money.textContent = g.economy.admin ? '∞' : String(g.economy.money);
     money.classList.toggle('admin', g.economy.admin);
     $('round').textContent = String(g.round);
+    $('roundMax').textContent = String(ROUNDS.length);
     const start = $<HTMLButtonElement>('start');
     start.disabled = g.phase !== 'build';
-    start.textContent = g.phase === 'wave' ? `Round ${g.round}...` : `Start ${Math.min(g.round + 1, 10)}`;
+    start.textContent = g.phase === 'wave' ? `Round ${g.round}...` : `Start ${Math.min(g.round + 1, ROUNDS.length)}`;
     this.updateShop();
     this.updatePanel();
     const over = $('overlay');
     over.hidden = g.phase !== 'won' && g.phase !== 'lost';
     if (!over.hidden) {
       $('overTitle').textContent = g.phase === 'won' ? 'Victory!' : 'Defeat';
-      $('overText').textContent = g.phase === 'won' ? `All 10 rounds cleared with ${g.lives} lives left.` : `The slimes broke through on round ${g.round}.`;
+      $('overText').textContent = g.phase === 'won' ? `All ${ROUNDS.length} rounds cleared with ${g.lives} lives left.` : `The slimes broke through on round ${g.round}.`;
     }
   }
 

@@ -80,7 +80,16 @@ export class Renderer {
     for (const s of [...state.slimes].sort((a, b) => a.pos.y - b.pos.y)) {
       const img = getSprite(s.kind, (bob + s.id) % 2);
       const x = Math.round(s.pos.x - S / 2), y = Math.round(s.pos.y - S / 2 - 4);
+      if (s.camo) ctx.globalAlpha = 0.45;
       ctx.drawImage(img, x, y);
+      ctx.globalAlpha = 1;
+      if (s.fort) { ctx.fillStyle = '#ffd84a'; ctx.fillRect(x + 8, y + 29, 16, 1); }
+      if (s.regrow) { ctx.fillStyle = '#7dff7d'; ctx.fillRect(x + 15, y + 2, 1, 3); ctx.fillRect(x + 14, y + 3, 1, 1); ctx.fillRect(x + 16, y + 3, 1, 1); }
+      if (s.maxHp > 0) {
+        const w = 24, hpw = Math.max(1, Math.round((s.hp / s.maxHp) * w));
+        ctx.fillStyle = '#000'; ctx.fillRect(x + 4, y - 3, w + 2, 4);
+        ctx.fillStyle = '#ff4a4a'; ctx.fillRect(x + 5, y - 2, hpw, 2);
+      }
       if (s.frozenT > 0) { ctx.fillStyle = 'rgba(180,230,255,0.55)'; ctx.fillRect(x + 6, y + 10, 20, 16); }
       else if (s.slowT > 0) { ctx.fillStyle = 'rgba(150,200,255,0.25)'; ctx.fillRect(x + 6, y + 12, 20, 14); }
       if (s.burnT > 0) { ctx.fillStyle = '#ff7a1a'; ctx.fillRect(x + 14 + ((bob % 3) - 1) * 3, y + 6, 2, 3); }

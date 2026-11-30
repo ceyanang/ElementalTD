@@ -16,11 +16,23 @@ describe('computeStats', () => {
   it('nature overgrowth interval', () =>
     expect(computeStats('nature', [0, 5, 0]).interval).toBeCloseTo(0.9 / 1.35 / 3));
   it('nature barbed pierce', () => expect(computeStats('nature', [2, 0, 0]).pierce).toBe(5));
-  it('stone breaking', () => {
+  it('damage types', () => {
     expect(computeStats('air', [0, 0, 0]).pop).toBe(0);
-    expect(computeStats('earth', [0, 0, 0]).breaksStone).toBe(true);
-    expect(computeStats('nature', [0, 0, 0]).breaksStone).toBe(false);
-    expect(computeStats('nature', [0, 0, 3]).breaksStone).toBe(true);
+    const t = (k: 'nature' | 'earth' | 'water' | 'air', tiers: [number, number, number]) => {
+      const s = computeStats(k, tiers);
+      return [s.sharp, s.blunt, s.magic];
+    };
+    expect(t('nature', [0, 0, 0])).toEqual([true, false, false]);
+    expect(t('nature', [0, 0, 3])).toEqual([true, true, false]); // Rootstrike adds blunt
+    for (const k of ['earth', 'water', 'air'] as const) expect(t(k, [0, 0, 0])).toEqual([false, true, false]);
+  });
+  it('camo detection comes from cheap second-path upgrades', () => {
+    expect(computeStats('nature', [0, 0, 0]).detect).toBe(false);
+    expect(computeStats('nature', [0, 0, 2]).detect).toBe(true);
+    expect(computeStats('earth', [0, 0, 2]).detect).toBe(true);
+    expect(computeStats('water', [0, 2, 0]).detect).toBe(false);
+    expect(computeStats('water', [0, 0, 2]).detect).toBe(true);
+    expect(computeStats('air', [0, 0, 2]).buffDetect).toBe(true);
   });
   it('every warrior has full trees', () => {
     for (const k of WARRIOR_KINDS) {

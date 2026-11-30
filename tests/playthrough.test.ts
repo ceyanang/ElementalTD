@@ -2,7 +2,7 @@ import { it, expect } from 'vitest';
 import { GameState } from '../src/game/state';
 import type { WarriorKind } from '../src/data/warriors';
 
-it('a sensible defence can clear all 10 rounds without admin', () => {
+it('a sensible hand-placed defence clears the first 10 rounds without admin', () => {
   const g = new GameState();
   const plan: [WarriorKind, { x: number; y: number }][] = [
     ['nature', { x: 80, y: 152 }], ['nature', { x: 208, y: 72 }], ['earth', { x: 208, y: 240 }],
@@ -28,5 +28,7 @@ it('a sensible defence can clear all 10 rounds without admin', () => {
     if (g.phase === 'lost') break;
   }
   console.log(log.join('\n'));
-  expect(g.phase).toBe('won');
+  expect(g.phase).toBe('build');
+  expect(g.round).toBe(10);
+  expect(g.lives).toBeGreaterThan(90);
 });

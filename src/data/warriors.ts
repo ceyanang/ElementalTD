@@ -6,11 +6,12 @@ export type Stats = {
   projectiles: number; spread: number; projSpeed: number; volleys: number;
   push: number; pushTargets: number;
   slowPct: number; slowDur: number; freezeDur: number; freezeRadius: number;
-  burnRate: number; burnDur: number; breaksStone: boolean;
+  burnRate: number; burnDur: number;
+  sharp: boolean; blunt: boolean; magic: boolean; detect: boolean;
   ring: boolean; wave: boolean; splash: number; splashCount: number; stun: number;
   globalRange: boolean; burstEvery: number; burstPop: number;
   waveEveryN: number; wavePop: number; mapFreezeEvery: number; mapFreezeDur: number;
-  auraSlow: number; buffSpeed: number; buffRange: number; buffBreaksStone: boolean;
+  auraSlow: number; buffSpeed: number; buffRange: number; buffBlunt: boolean; buffDetect: boolean;
   lavaPools: boolean;
 };
 
@@ -22,9 +23,9 @@ export type WarriorDef = { name: string; cost: number; blurb: string; base: Stat
 const DEFAULTS: Stats = {
   range: 100, interval: 1, pierce: 1, pop: 1, projectiles: 1, spread: 0, projSpeed: 400, volleys: 1,
   push: 0, pushTargets: 0, slowPct: 0, slowDur: 0, freezeDur: 0, freezeRadius: 0,
-  burnRate: 0, burnDur: 0, breaksStone: false, ring: false, wave: false, splash: 0, splashCount: 0, stun: 0,
+  burnRate: 0, burnDur: 0, sharp: false, blunt: false, magic: false, detect: false, ring: false, wave: false, splash: 0, splashCount: 0, stun: 0,
   globalRange: false, burstEvery: 0, burstPop: 0, waveEveryN: 0, wavePop: 0, mapFreezeEvery: 0, mapFreezeDur: 0,
-  auraSlow: 0, buffSpeed: 0, buffRange: 0, buffBreaksStone: false, lavaPools: false,
+  auraSlow: 0, buffSpeed: 0, buffRange: 0, buffBlunt: false, buffDetect: false, lavaPools: false,
 };
 
 const add = (stat: keyof Stats, value: number): Mod => ({ stat, op: 'add', value });
@@ -36,7 +37,7 @@ const up = (name: string, desc: string, cost: number, ...mods: Mod[]): Upgrade =
 export const WARRIORS: Record<WarriorKind, WarriorDef> = {
   nature: {
     name: 'Nature', cost: 200, blurb: 'Cheap thorn-thrower. Hits one slime at a time.',
-    base: { ...DEFAULTS, range: 110, interval: 0.9, pierce: 2, pop: 1, projSpeed: 420 },
+    base: { ...DEFAULTS, range: 110, interval: 0.9, pierce: 2, pop: 1, projSpeed: 420, sharp: true },
     paths: [
       { name: 'Thorns', tiers: [
         up('Sharp Thorns', '+1 pierce', 120, add('pierce', 1)),
@@ -54,8 +55,8 @@ export const WARRIORS: Record<WarriorKind, WarriorDef> = {
       ] },
       { name: 'Reach', tiers: [
         up('Long Reach', '+25% range', 90, pct('range', 0.25)),
-        up('Keen Eye', '+25% range, faster thorns', 150, pct('range', 0.25), pct('projSpeed', 0.4)),
-        up('Rootstrike', 'Thorns break Stone shells', 650, set('breaksStone', true)),
+        up('Keen Eye', '+25% range, faster thorns, sees camo slimes', 150, pct('range', 0.25), pct('projSpeed', 0.4), set('detect', true)),
+        up('Rootstrike', 'Thorns also strike as blunt, so they break Stone shells', 650, set('blunt', true)),
         up('Ancient Archer', 'Pops 3 layers, +20% range', 2500, set('pop', 3), pct('range', 0.2)),
         up('Worldtree Sentinel', 'Sees the whole map, pops 5', 9000, set('globalRange', true), set('pop', 5)),
       ] },
@@ -63,7 +64,7 @@ export const WARRIORS: Record<WarriorKind, WarriorDef> = {
   },
   earth: {
     name: 'Earth', cost: 300, blurb: 'Bursts stone shards all around itself.',
-    base: { ...DEFAULTS, range: 70, interval: 1.2, pierce: 1, pop: 1, projectiles: 8, projSpeed: 300, breaksStone: true },
+    base: { ...DEFAULTS, range: 70, interval: 1.2, pierce: 1, pop: 1, projectiles: 8, projSpeed: 300, blunt: true },
     paths: [
       { name: 'Spikes', tiers: [
         up('More Shards', '10 shards', 150, set('projectiles', 10)),
@@ -81,7 +82,7 @@ export const WARRIORS: Record<WarriorKind, WarriorDef> = {
       ] },
       { name: 'Mountain', tiers: [
         up('Wide Stance', '+15% range', 100, pct('range', 0.15)),
-        up('Wider Stance', '+15% range', 180, pct('range', 0.15)),
+        up('Wider Stance', '+15% range, sees camo slimes', 180, pct('range', 0.15), set('detect', true)),
         up('Gravel Spray', 'Shards +2 pierce', 600, add('pierce', 2)),
         up('Crystal Shards', 'Shards +3 pierce, pop 2', 2800, add('pierce', 3), set('pop', 2)),
         up('Mountain King', 'Range x1.5, pierce 10, pop 3', 12000, mul('range', 1.5), set('pierce', 10), set('pop', 3)),
@@ -90,7 +91,7 @@ export const WARRIORS: Record<WarriorKind, WarriorDef> = {
   },
   air: {
     name: 'Air', cost: 250, blurb: 'Support. Gusts push slimes back. No damage.',
-    base: { ...DEFAULTS, range: 90, interval: 1.5, pierce: 3, pop: 0, push: 40, pushTargets: 3 },
+    base: { ...DEFAULTS, range: 90, interval: 1.5, pierce: 3, pop: 0, push: 40, pushTargets: 3, blunt: true },
     paths: [
       { name: 'Gust', tiers: [
         up('Strong Gust', 'Push 60px', 100, set('push', 60)),
@@ -102,22 +103,22 @@ export const WARRIORS: Record<WarriorKind, WarriorDef> = {
       { name: 'Stillness', tiers: [
         up('Chill Breeze', 'Pushed slimes slowed 25% for 2s', 120, set('slowPct', 0.25), set('slowDur', 2)),
         up('Thick Air', 'Slow 40%', 220, set('slowPct', 0.4)),
-        up('Downdraft', 'Slow lasts 4s, gusts pop 1 layer', 700, set('slowDur', 4), set('pop', 1), set('breaksStone', true)),
+        up('Downdraft', 'Slow lasts 4s, gusts pop 1 layer', 700, set('slowDur', 4), set('pop', 1)),
         up('Gale Field', '30% slow aura in range', 2800, set('auraSlow', 0.3)),
         up('Dead Calm', '60% slow aura', 12000, set('auraSlow', 0.6)),
       ] },
       { name: 'Blades', tiers: [
         up('Tailwind', 'Warriors in range +10% attack speed', 200, set('buffSpeed', 0.1)),
-        up('Updraft', 'Warriors in range +10% range', 250, set('buffRange', 0.1)),
-        up('Air Blades', 'Gusts pop 1, pierce 3', 650, set('pop', 1), set('pierce', 3), set('breaksStone', true)),
+        up('Updraft', 'Warriors in range +10% range and see camo slimes', 250, set('buffRange', 0.1), set('buffDetect', true)),
+        up('Air Blades', 'Gusts pop 1, pierce 3', 650, set('pop', 1), set('pierce', 3)),
         up('Razor Wind', 'Gusts pop 2, pierce 6', 2400, set('pop', 2), set('pierce', 6)),
-        up('Sky Sovereign', 'Warriors in range +30% attack speed and break Stone', 14000, set('buffSpeed', 0.3), set('buffBreaksStone', true)),
+        up('Sky Sovereign', 'Warriors in range +30% attack speed and strike as blunt too', 14000, set('buffSpeed', 0.3), set('buffBlunt', true)),
       ] },
     ],
   },
   water: {
     name: 'Water', cost: 400, blurb: 'Slow, heavy bolts that pop 2 layers.',
-    base: { ...DEFAULTS, range: 120, interval: 1.4, pierce: 1, pop: 2, projSpeed: 320, breaksStone: true },
+    base: { ...DEFAULTS, range: 120, interval: 1.4, pierce: 1, pop: 2, projSpeed: 320, blunt: true },
     paths: [
       { name: 'Tide', tiers: [
         up('Heavy Drops', 'Pops 3', 200, set('pop', 3)),
@@ -135,7 +136,7 @@ export const WARRIORS: Record<WarriorKind, WarriorDef> = {
       ] },
       { name: 'Frost', tiers: [
         up('Cold Water', 'Hits slow 20% for 1s', 150, set('slowPct', 0.2), set('slowDur', 1)),
-        up('Icy Water', 'Slow 30% for 2s', 250, set('slowPct', 0.3), set('slowDur', 2)),
+        up('Icy Water', 'Slow 30% for 2s, sees camo slimes', 250, set('slowPct', 0.3), set('slowDur', 2), set('detect', true)),
         up('Frost Shot', 'Hits freeze for 0.75s', 1000, set('freezeDur', 0.75)),
         up('Glacier', 'Freeze spreads to nearby slimes', 3000, set('freezeRadius', 50)),
         up('Absolute Zero', 'Every 15s freezes every slime for 3s', 14000, set('mapFreezeEvery', 15), set('mapFreezeDur', 3)),

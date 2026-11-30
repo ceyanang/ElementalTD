@@ -262,15 +262,26 @@ const SLIME_COL: Record<SlimeKind, [string, string, string]> = {
   blue: ['#4aa3ff', '#2a62c9', '#c3e3ff'],
   purple: ['#a565e6', '#6c3aa8', '#e3c8ff'],
   orange: ['#ff9a3c', '#c8611c', '#ffd7a8'],
+  yellow: ['#ffe14a', '#c9a512', '#fff6b0'],
   red: ['#ef4a4a', '#a82424', '#ffc2c2'],
   stone: ['#8c8f98', '#5c5f68', '#c4c7cf'],
+  iron: ['#5b6b86', '#37445c', '#a9bad6'],
+  crystal: ['#7fe3e0', '#2f9c9a', '#e3fffe'],
+  golem: ['#b88a5a', '#7a5532', '#e6c9a0'],
+  titan: ['#d0553f', '#8a2a1c', '#ffb59c'],
+  colossus: ['#7a4fd0', '#43228f', '#d4baff'],
+};
+
+/** Body size multiplier per kind. Bosses are drawn big but stay inside the 32px cell. */
+const SLIME_SIZE: Partial<Record<SlimeKind, number>> = {
+  orange: 1.08, yellow: 1.05, red: 1.2, stone: 1.2, iron: 1.2, crystal: 1.25, golem: 1.4, titan: 1.5, colossus: 1.6,
 };
 
 function slime(kind: SlimeKind, frame: number): HTMLCanvasElement {
   const [c, d, h] = SLIME_COL[kind];
-  const big = kind === 'red' || kind === 'stone' ? 1.2 : kind === 'orange' ? 1.08 : 1;
-  const rx = (frame ? 11 : 10) * big, ry = (frame ? 8 : 9.5) * big;
-  const cy = 18 + (frame ? 2 : 0);
+  const big = SLIME_SIZE[kind] ?? 1;
+  const rx = Math.min(15, (frame ? 11 : 10) * big), ry = Math.min(14, (frame ? 8 : 9.5) * big);
+  const cy = 18 + (frame ? 1 : 0);
   const p = new Pix();
   p.ellipse(16, cy, rx, ry, c).shade(16, cy, rx, c, d);
   p.ellipse(12, cy - ry * 0.45, 3, 2, h).px(19, cy - ry * 0.55, h);
@@ -278,7 +289,31 @@ function slime(kind: SlimeKind, frame: number): HTMLCanvasElement {
     p.line(10, cy - 3, 14, cy + 1, '#4a4d55').line(14, cy + 1, 13, cy + 5, '#4a4d55').line(19, cy - 5, 22, cy, '#4a4d55');
     p.px(16, cy + 3, '#a565e6').px(17, cy + 3, '#a565e6'); // purple peeking through
   }
-  p.rect(13, cy - 1, 2, 3, OUT).rect(18, cy - 1, 2, 3, OUT).px(13, cy - 1, '#ffffff').px(18, cy - 1, '#ffffff');
+  if (kind === 'iron') {
+    // riveted plates
+    for (const [x, y] of [[9, cy - 3], [22, cy - 3], [9, cy + 4], [22, cy + 4]]) p.px(x, y, '#d6e2f5');
+    p.line(8, cy + 1, 24, cy + 1, '#2a3446');
+    p.px(16, cy + 3, '#ff9a3c').px(17, cy + 3, '#ff9a3c'); // orange glow beneath
+  }
+  if (kind === 'crystal') {
+    p.line(16, cy - ry, 13, cy - ry + 4, '#e3fffe').line(16, cy - ry, 19, cy - ry + 4, '#2f9c9a');
+    p.line(9, cy + 4, 12, cy - 2, '#e3fffe').line(23, cy + 4, 20, cy - 2, '#2f9c9a');
+  }
+  if (kind === 'golem') {
+    p.line(9, cy - 4, 14, cy - 1, '#5a3a20').line(14, cy - 1, 12, cy + 5, '#5a3a20').line(21, cy - 5, 23, cy + 2, '#5a3a20');
+    p.rect(11, cy - ry + 1, 3, 2, '#7a5532').rect(18, cy - ry + 1, 3, 2, '#7a5532'); // rocky brow
+  }
+  if (kind === 'titan') {
+    p.line(8, cy - ry + 2, 6, cy - ry - 1, '#f4e4c1').line(24, cy - ry + 2, 26, cy - ry - 1, '#f4e4c1'); // horns
+    p.rect(10, cy + 4, 12, 2, '#5a1a10').px(12, cy + 4, '#ffffff').px(15, cy + 4, '#ffffff').px(18, cy + 4, '#ffffff').px(21, cy + 4, '#ffffff');
+  }
+  if (kind === 'colossus') {
+    for (const x of [9, 13, 17, 21]) p.line(x, cy - ry + 1, x, cy - ry - 2, '#ffd84a'); // crown
+    p.rect(9, cy - ry - 2, 15, 1, '#ffd84a');
+    p.px(11, cy + 5, '#ff4a8a').px(21, cy + 5, '#4ae0ff');
+  }
+  const ey = kind === 'colossus' || kind === 'titan' ? cy - 3 : cy - 1;
+  p.rect(13, ey, 2, 3, OUT).rect(18, ey, 2, 3, OUT).px(13, ey, '#ffffff').px(18, ey, '#ffffff');
   return p.outline(OUT).canvas();
 }
 
